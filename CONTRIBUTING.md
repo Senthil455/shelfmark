@@ -7,6 +7,19 @@ you saved. Everything stays on your machine.
 Bug reports, fixes, docs, tests and rule ideas are all welcome. You do not need
 to be a maintainer to open an issue or ask a question.
 
+## The four rules
+
+1. **Join the Discord server.** The invite comes with your first assignment, in the
+   comment that assigns you the issue.
+2. **Do not take another contributor's issue.** If someone else opened it, or is
+   already assigned, it is theirs. Open your own issue if you have found something.
+3. **To get an issue, comment `/assign`.** The workflow assigns it if it is free and
+   you are not already holding one.
+4. **To get a pull request merged, explain your approach on the Discord channel
+   first.** Post what you plan to change and why, then open the pull request. A
+   maintainer reviews it after that. A pull request that arrives without that
+   explanation is not a rejection, it just waits until the approach is clear.
+
 ## Ways to contribute
 
 | Type | Examples |
