@@ -49,11 +49,29 @@ npm run verify           # both
 Node 20 or newer. All tests should pass before you open a pull request, and CI
 runs the same commands on Node 20 and 22.
 
+## Claim an issue before you start
+
+One issue at a time, per person. That is not distrust: there are a handful of
+starter issues and plenty of people arriving for Winter of Code, so one person
+sitting on three of them leaves newcomers with nothing to pick.
+
+- Comment `/assign` on its own line to claim an issue. A workflow in
+  `.github/workflows/issue-claims.yml` assigns it to you if it is free and you
+  are not already holding one.
+- Comment `/unassign` to hand an issue back. You do not need permission, and
+  nobody will mind. A one-line reason helps the next person.
+- If you are blocked, say so on the issue and keep it. Waiting on a review is
+  not a reason to lose your claim.
+- Maintainers are exempt from the limit.
+
+If you assign yourself from the GitHub interface instead, the same rule still
+applies: the workflow releases the extra one and says why.
+
 ## What to work on
 
 - **Bugs:** open an issue with the page you were on, the browser and version, and
-  what you expected to happen. Comment on the issue if you plan to fix it, so two
-  people do not write the same patch.
+  what you expected to happen. Comment `/assign` on the issue before you start, so
+  two people do not write the same patch.
 - **New sorting rules:** the rules live in `lib/classify.js` under `DEFAULT_RULES`
   and can also be edited in the settings page. A rule needs a folder name and
   either domains or keywords.
