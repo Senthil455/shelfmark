@@ -130,7 +130,13 @@ jobs:
                   return;
                 }
 
-                if (await isMaintainer(actor)) {
+                const isNotice = (issue.labels || []).some((l) => String(l.name || '').toLowerCase() === 'meta');
+              if (isNotice) {
+                await say(issue.number, 'This issue is a notice, not a task, so there is nothing to claim. Pick an open issue labelled woc-2027 instead.');
+                return;
+              }
+
+              if (await isMaintainer(actor)) {
                   await github.rest.issues.addAssignees({ owner, repo, issue_number: issue.number, assignees: [actor] });
                   await say(issue.number, `Assigned to @${actor}. Maintainers are exempt from the one-at-a-time rule.`);
                   return;
