@@ -1,5 +1,15 @@
 # Shelfmark
 
+**New here? Four rules, in order:**
+
+1. Join the Discord server. The invite arrives with your first assignment.
+2. Do not take another contributor's issue, ever.
+3. To get an issue, comment `/assign` on it.
+4. To get a pull request merged, explain your approach on the Discord channel first. It is reviewed after that.
+
+The detail is in [CONTRIBUTING.md](CONTRIBUTING.md).
+
+
 My bookmarks were a graveyard. I saved things with good intentions and never saw
 them again, and when I did go looking, the browser only searched titles.
 
