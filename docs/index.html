@@ -4,6 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shelfmark: bookmarks that come back</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Shelfmark">
+<meta property="og:description" content="Sorts new bookmarks into folders, reminds you about the ones you never opened, and searches inside saved pages. Everything stays on your machine.">
+<meta property="og:image" content="./social-preview.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="description" content="Shelfmark sorts new bookmarks into folders, reminds you about the ones you never opened, and searches inside saved pages. Everything stays on your machine.">
 <style>
   :root { color-scheme: light dark; --ink: #1b1b1b; --muted: #5b5b5b; --line: #d8d8d8; --bg: #fdfdfc; --accent: #b4541f; }
@@ -11,7 +20,8 @@
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
   main { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
-  h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.02em; }
+  h1 { font-size: 2rem; margin: 0 0 .25rem; letter-spacing: -.02em; display: flex; align-items: center; gap: .6rem; }
+  h1 img { width: 40px; height: 40px; display: block; }
   h2 { font-size: 1.1rem; margin: 2.5rem 0 .5rem; }
   p.lede { color: var(--muted); margin-top: 0; }
   ul { padding-left: 1.2rem; }
@@ -26,7 +36,7 @@
 </head>
 <body>
 <main>
-  <h1>Shelfmark</h1>
+  <h1><img src="./favicon.svg" alt="" width="40" height="40">Shelfmark</h1>
   <p class="lede">A browser extension for bookmarks you saved and never went back to.</p>
 
   <p>It does three things, and all of it happens on your machine:</p>
