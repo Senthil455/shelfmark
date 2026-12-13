@@ -1,8 +1,15 @@
 version: 2
+
 updates:
-  - package-ecosystem: github-actions
-    directory: "/"
+  # The extension has no npm dependencies, so the only thing that moves is the
+  # actions used by the workflows. One grouped PR a week instead of one per action.
+  - package-ecosystem: 'github-actions'
+    directory: '/'
     schedule:
-      interval: weekly
+      interval: 'weekly'
+    groups:
+      actions:
+        patterns:
+          - '*'
     commit-message:
-      prefix: ci
+      prefix: 'ci'
