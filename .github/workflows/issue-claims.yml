@@ -44,7 +44,7 @@ jobs:
         with:
           script: |
             const MAX = Number(process.env.MAX_OPEN_ISSUES || '1');
-            const DISCORD_INVITE = 'https://discord.gg/e6V6Wnss2';
+            const DISCORD_INVITE = 'https://discord.gg/5TGjDxAPeB';
 
             async function main() {
               if (!Number.isInteger(MAX) || MAX < 1) {
