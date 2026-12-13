@@ -18,6 +18,31 @@ the bookmarks I already have and does three things:
 
 Everything runs locally. No account, no server, nothing leaves the browser.
 
+## Install
+
+Shelfmark is not in a browser store yet. Install it from a release:
+
+**Chrome, Edge or Brave**
+
+1. Download `shelfmark-<version>-chrome.zip` from [Releases](../../releases) and
+   unzip it somewhere permanent.
+2. Open `chrome://extensions` (or `edge://extensions`, `brave://extensions`) and
+   turn on Developer mode.
+3. Choose "Load unpacked" and pick the unzipped folder.
+
+**Firefox**
+
+1. Download `shelfmark-<version>-firefox.zip` from [Releases](../../releases).
+   Do not unzip it.
+2. Open `about:debugging#/runtime/this-firefox`.
+3. Choose "Load Temporary Add-on" and pick the zip.
+
+Firefox treats it as a temporary add-on, so it goes away when Firefox closes. A
+signed build is in progress; until then that is the Firefox route.
+
+One page on what it does and how to install it:
+https://atul-upadhyay-7.github.io/shelfmark/
+
 ## Running it
 
 Load it unpacked from `chrome://extensions` (Developer mode on) in Chrome, Edge
