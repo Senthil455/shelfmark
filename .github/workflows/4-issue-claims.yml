@@ -1,0 +1,175 @@
+# One issue at a time.
+#
+# /assign    claims the issue for the commenter, only when it has no assignee.
+# /unassign  releases the commenter, and only the commenter.
+# A contributor holds at most MAX_OPEN_ISSUES open issues in this repository.
+# Maintainers, meaning anyone with write access or above, are exempt.
+#
+# Assignments made in the GitHub UI skip the comment handler, so the same rule
+# is enforced again on the `assigned` event, and audited once a day.
+
+name: Issue claims
+
+on:
+  issue_comment:
+    types: [created]
+  issues:
+    types: [assigned]
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: issue-claims-${{ github.event.issue.number || 'audit' }}
+  cancel-in-progress: false
+
+jobs:
+  claims:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+    env:
+      MAX_OPEN_ISSUES: '1'
+    steps:
+      - name: Enforce one issue at a time
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const MAX = Number(process.env.MAX_OPEN_ISSUES || '1');
+
+            async function main() {
+              if (!Number.isInteger(MAX) || MAX < 1) {
+                core.setFailed(`MAX_OPEN_ISSUES must be a positive integer, got "${process.env.MAX_OPEN_ISSUES}"`);
+                return;
+              }
+              const { owner, repo } = context.repo;
+
+              async function isMaintainer(login) {
+                try {
+                  const { data } = await github.rest.repos.getCollaboratorPermissionLevel({ owner, repo, username: login });
+                  return ['admin', 'write', 'maintain'].includes(data.permission);
+                } catch (err) {
+                  core.info(`Could not read permissions for ${login}: ${err.message}`);
+                  return false;
+                }
+              }
+
+              async function openIssuesFor(login) {
+                const items = await github.paginate(github.rest.issues.listForRepo, {
+                  owner, repo, state: 'open', assignee: login, per_page: 100
+                });
+                const lower = login.toLowerCase();
+                return items.filter((issue) => !issue.pull_request
+                  && (issue.assignees || []).some((a) => a.login.toLowerCase() === lower));
+              }
+
+              function listLinks(issues) {
+                return issues.map((issue) => `- #${issue.number} ${issue.title}`).join('\n');
+              }
+
+              async function say(issueNumber, body) {
+                await github.rest.issues.createComment({ owner, repo, issue_number: issueNumber, body });
+              }
+
+              if (context.eventName === 'issue_comment') {
+                const issue = context.payload.issue;
+                const comment = context.payload.comment;
+                if (issue.pull_request || issue.state !== 'open') return;
+                if (!comment || !comment.user || comment.user.type === 'Bot') return;
+
+                const actor = comment.user.login;
+                const line = String(comment.body || '')
+                  .split('\n')
+                  .map((l) => l.trim())
+                  .find((l) => /^\/(assign|take|unassign)$/i.test(l));
+                if (!line) return;
+                const command = line.toLowerCase().replace(/^\//, '');
+
+                const assignees = (issue.assignees || []).map((a) => a.login);
+                const holdsIt = assignees.some((a) => a.toLowerCase() === actor.toLowerCase());
+
+                if (command === 'unassign') {
+                  if (!holdsIt) {
+                    await say(issue.number, `@${actor} you are not assigned to this issue, so there is nothing to release.`);
+                    return;
+                  }
+                  await github.rest.issues.removeAssignees({ owner, repo, issue_number: issue.number, assignees: [actor] });
+                  await say(issue.number, `Released @${actor}. This issue is open again: comment \`/assign\` to claim it.`);
+                  return;
+                }
+
+                if (holdsIt) {
+                  await say(issue.number, `@${actor} this issue is already yours.`);
+                  return;
+                }
+
+                const others = assignees.filter((a) => a.toLowerCase() !== actor.toLowerCase());
+                if (others.length) {
+                  await say(issue.number, `This issue is already claimed by ${others.map((a) => '@' + a).join(', ')}. If they hand it back with \`/unassign\`, it is free again.`);
+                  return;
+                }
+
+                if (await isMaintainer(actor)) {
+                  await github.rest.issues.addAssignees({ owner, repo, issue_number: issue.number, assignees: [actor] });
+                  await say(issue.number, `Assigned to @${actor}. Maintainers are exempt from the one-at-a-time rule.`);
+                  return;
+                }
+
+                const held = await openIssuesFor(actor);
+                if (held.length >= MAX) {
+                  await say(issue.number, `@${actor} you already have ${held.length} open issue assigned here, and the rule is one at a time so the backlog stays open to everyone:\n\n${listLinks(held)}\n\nFinish that one, or comment \`/unassign\` on it to hand it back, then comment \`/assign\` here again.`);
+                  return;
+                }
+
+                await github.rest.issues.addAssignees({ owner, repo, issue_number: issue.number, assignees: [actor] });
+                await say(issue.number, `Assigned to @${actor}. One issue at a time: finish this one, or hand it back with \`/unassign\`, before claiming another.`);
+                return;
+              }
+
+              if (context.eventName === 'issues') {
+                const issue = context.payload.issue;
+                const assignee = context.payload.assignee;
+                if (issue.pull_request || !assignee) return;
+                if (await isMaintainer(assignee.login)) return;
+
+                const held = await openIssuesFor(assignee.login);
+                const others = held.filter((item) => item.number !== issue.number);
+                if (others.length < MAX) return;
+
+                await github.rest.issues.removeAssignees({ owner, repo, issue_number: issue.number, assignees: [assignee.login] });
+                await say(issue.number, `@${assignee.login} was already assigned to ${others.length} open issue here, and the rule is one at a time:\n\n${listLinks(others)}\n\nSo this one was released rather than held. Finish that one, or comment \`/unassign\` on it, then comment \`/assign\` here.`);
+                return;
+              }
+
+              const items = await github.paginate(github.rest.issues.listForRepo, {
+                owner, repo, state: 'open', assignee: '*', per_page: 100
+              });
+              const byUser = new Map();
+              for (const issue of items) {
+                if (issue.pull_request) continue;
+                for (const a of issue.assignees || []) {
+                  if (!byUser.has(a.login)) byUser.set(a.login, []);
+                  byUser.get(a.login).push(issue);
+                }
+              }
+
+              let released = 0;
+              for (const [login, held] of byUser) {
+                if (held.length <= MAX) continue;
+                if (await isMaintainer(login)) continue;
+                const sorted = [...held].sort((a, b) => new Date(b.updated_at) - new Date(a.updated_at));
+                const keep = sorted.slice(0, MAX);
+                for (const issue of sorted.slice(MAX)) {
+                  await github.rest.issues.removeAssignees({ owner, repo, issue_number: issue.number, assignees: [login] });
+                  await say(issue.number, `@${login} was assigned to ${held.length} open issues here and the rule is one at a time, so this one was released. Still held: ${keep.map((i) => '#' + i.number).join(', ')}. Comment \`/assign\` here when you are free.`);
+                  released += 1;
+                }
+              }
+              core.notice(`Audit released ${released} extra assignment(s).`);
+            }
+
+            main().catch((err) => core.setFailed(err && err.message ? err.message : String(err)));
