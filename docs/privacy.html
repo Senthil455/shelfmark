@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shelfmark: privacy</title>
+<style>
+  :root { color-scheme: light dark; --ink: #1b1b1b; --muted: #5b5b5b; --line: #d8d8d8; --bg: #fdfdfc; --accent: #b4541f; }
+  @media (prefers-color-scheme: dark) { :root { --ink: #ececec; --muted: #a6a6a6; --line: #333; --bg: #141312; --accent: #e2905c; } }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 42rem; margin: 0 auto; padding: 3rem 1.25rem 4rem; }
+  h1 { font-size: 1.7rem; margin: 0 0 1rem; }
+  h2 { font-size: 1.05rem; margin: 2rem 0 .4rem; }
+  code { font-size: .9em; background: rgba(127,127,127,.15); padding: .1em .35em; border-radius: 3px; }
+  a { color: var(--accent); }
+  footer { margin-top: 3rem; font-size: .9rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Privacy</h1>
+  <p>This page describes what the Shelfmark browser extension stores and what it sends. It was written for the extension as it is at version 0.1.0.</p>
+
+  <h2>What it stores, and where</h2>
+  <ul>
+    <li>Your settings and sorting rules, in the browser's extension storage.</li>
+    <li>The text of pages you bookmark, in the browser's local IndexedDB database, so the search box can find phrases inside them. Each page is capped at 80,000 characters.</li>
+    <li>Which saved pages you have opened, so a page stops appearing in the daily reminder.</li>
+  </ul>
+  <p>All of it stays on your device. There is no Shelfmark server and no account.</p>
+
+  <h2>What it sends</h2>
+  <p>One request, and only one: when you bookmark a page, the extension fetches that page from the site it belongs to, so its text can be indexed locally. The request carries no cookies and no identifiers from you, and the page's content goes no further than your machine. Nothing is sent to the developer or to anyone else.</p>
+  <p>The extension has no analytics, no telemetry and no remote logging.</p>
+
+  <h2>Permissions and why each is used</h2>
+  <ul>
+    <li><code>bookmarks</code>: to read your bookmark tree and file new bookmarks into folders.</li>
+    <li><code>storage</code>: to keep your settings and rules.</li>
+    <li><code>alarms</code>: to run the daily reminder check.</li>
+    <li><code>notifications</code>: to show that reminder.</li>
+    <li><code>history</code>: to tell whether a saved page has been opened since you saved it.</li>
+    <li>Access to web pages: to fetch the page you just bookmarked, as described above.</li>
+  </ul>
+
+  <h2>Deleting it</h2>
+  <p>Settings has a "Clear the index" button, which deletes every stored page text and leaves your bookmarks alone. Removing the extension deletes all of its stored data.</p>
+
+  <h2>Changes</h2>
+  <p>If a later version changes any of this, this page will say so and the change will be noted in the repository's changelog.</p>
+
+  <footer>
+    <p><a href="./">Shelfmark</a> &middot; <a href="https://github.com/atul-upadhyay-7/shelfmark">Source</a></p>
+  </footer>
+</main>
+</body>
+</html>
