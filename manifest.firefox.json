@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Shelfmark",
   "version": "0.1.0",
-  "description": "Sorts new bookmarks into topic folders, reminds you about the ones you never opened, and lets you search inside saved pages. All local, no account.",
+  "description": "Sorts new bookmarks into topic folders, reminds you about pages you never opened, and searches inside them. All local.",
   "permissions": ["bookmarks", "alarms", "notifications", "storage", "history"],
   "host_permissions": ["<all_urls>"],
   "background": { "scripts": ["background.js"] },
