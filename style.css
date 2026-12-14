@@ -200,3 +200,38 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
 @media (prefers-reduced-motion: reduce) {
   * { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; }
 }
+
+/* ---------- dark theme: warm ink, not a black void ---------- */
+:root[data-theme="dark"] {
+  --paper: #17130e;
+  --paper-2: #1f1a14;
+  --paper-3: #2a231a;
+  --card: #211b15;
+  --ink: #f3ead9;
+  --ink-soft: #d8cbb6;
+  --ink-faint: #b6a68d;
+  --accent: #e4732f;
+  --accent-deep: #f08b4c;
+  --line: #3a3025;
+  --line-strong: #4b3e2e;
+  --chip: #2d251b;
+  --mark: #6b4a17;
+  --shadow-1: 0 1px 0 rgba(0, 0, 0, .3), 0 1px 2px rgba(0, 0, 0, .35);
+  --shadow-2: 0 18px 34px -20px rgba(0, 0, 0, .8), 0 2px 8px rgba(0, 0, 0, .4);
+  color-scheme: dark;
+}
+:root { color-scheme: light; }
+
+/* motion is decoration; turn it off when the system asks */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* in the dark theme the accent is light, so the primary button carries dark ink */
+:root[data-theme="dark"] button.primary { background: var(--accent); border-color: var(--accent); color: #1a1309; }
+:root[data-theme="dark"] button.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: #1a1309; }

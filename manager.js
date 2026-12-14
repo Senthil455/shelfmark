@@ -607,6 +607,172 @@
     }
   });
 
+
+  /* ---- theme: light, dark, or the system ---- */
+  function syncThemeButton() {
+    const b = $('themeToggle');
+    if (!b || !S.theme) return;
+    const resolved = document.documentElement.getAttribute('data-theme');
+    b.setAttribute('aria-pressed', resolved === 'dark' ? 'true' : 'false');
+    b.title = resolved === 'dark' ? 'Switch to the light theme' : 'Switch to the dark theme';
+  }
+
+  /* ---- command palette: one field for everything ---- */
+  const COMMANDS = [
+    { label: 'Go to Forgotten', hint: 'View', run: function () { location.hash = '#forgotten'; } },
+    { label: 'Search inside saved pages', hint: 'View', run: function () { location.hash = '#search'; } },
+    { label: 'Go to Topics', hint: 'View', run: function () { location.hash = '#topics'; } },
+    { label: 'Sort my existing bookmarks now', hint: 'Action', run: function () {
+        location.hash = '#topics';
+        setTimeout(function () { const b = $('organizeNow'); if (b) b.click(); }, 200);
+      } },
+    { label: 'Index my saved pages now', hint: 'Action', run: function () { runReindex(); } },
+    { label: 'Switch between light and dark', hint: 'Theme', run: function () {
+        if (S.theme) S.theme.toggle();
+        syncThemeButton();
+      } },
+    { label: 'Open settings', hint: 'Page', run: function () { S.api.runtime.openOptionsPage(); } }
+  ];
+
+  async function runReindex() {
+    if (!hasApi) return;
+    try {
+      const res = await S.p(S.api.runtime.sendMessage, { type: 'reindex' });
+      if (res && res.indexed != null) docsCache = null;
+      await loadIndexNote();
+    } catch (e) {}
+  }
+
+  let palItems = [];
+  let palIndex = 0;
+  let palOpen = false;
+  let palReturnFocus = null;
+
+  function fuzzy(hay, needle) {
+    if (!needle) return 1;
+    const h = String(hay || '').toLowerCase();
+    const n = String(needle).toLowerCase();
+    if (h.indexOf(n) !== -1) return 100 - h.indexOf(n);
+    let i = 0, score = 0;
+    for (let j = 0; j < h.length && i < n.length; j++) {
+      if (h[j] === n[i]) { i++; score++; }
+    }
+    return i === n.length ? score : 0;
+  }
+
+  async function palResults(query) {
+    const q = String(query || '').trim();
+    const out = [];
+    COMMANDS.forEach(function (c) {
+      const score = fuzzy(c.label, q);
+      if (score > 0) out.push({ label: c.label, hint: c.hint, run: c.run, score: score + 40 });
+    });
+    const docs = await allDocs();
+    (docs || []).forEach(function (d) {
+      const host = hostOf(d.url);
+      const score = Math.max(fuzzy(d.title, q), fuzzy(host, q) - 10);
+      if (score > 0) out.push({ label: d.title || d.url, hint: host, run: function () { openUrl(d.url); }, score: score });
+    });
+    out.sort(function (a, b) { return b.score - a.score; });
+    return out.slice(0, 12);
+  }
+
+  function palRender() {
+    const list = $('paletteList');
+    list.textContent = '';
+    if (!palItems.length) {
+      const li = document.createElement('li');
+      li.className = 'pal-empty';
+      li.textContent = 'Nothing matches that.';
+      list.appendChild(li);
+      return;
+    }
+    palItems.forEach(function (item, i) {
+      const li = document.createElement('li');
+      li.id = 'pal-' + i;
+      li.setAttribute('role', 'option');
+      li.setAttribute('aria-selected', i === palIndex ? 'true' : 'false');
+      const label = document.createElement('span');
+      label.className = 'pal-label';
+      label.textContent = item.label;
+      const hint = document.createElement('span');
+      hint.className = 'pal-hint';
+      hint.textContent = item.hint;
+      li.appendChild(label);
+      li.appendChild(hint);
+      li.addEventListener('mousedown', function (e) { e.preventDefault(); palRun(i); });
+      list.appendChild(li);
+    });
+    const input = $('paletteInput');
+    if (input && palItems[palIndex]) input.setAttribute('aria-activedescendant', 'pal-' + palIndex);
+    const active = list.children[palIndex];
+    if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest' });
+  }
+
+  function palRun(i) {
+    const item = palItems[i];
+    if (!item) return;
+    palClose();
+    try { item.run(); } catch (e) {}
+  }
+
+  function palClose() {
+    palOpen = false;
+    $('palette').hidden = true;
+    document.body.classList.remove('pal-open');
+    if (palReturnFocus && palReturnFocus.focus) palReturnFocus.focus();
+  }
+
+  async function palOpenWith(query) {
+    palReturnFocus = document.activeElement;
+    palOpen = true;
+    $('palette').hidden = false;
+    document.body.classList.add('pal-open');
+    const input = $('paletteInput');
+    input.value = query || '';
+    palIndex = 0;
+    palItems = await palResults(input.value);
+    palRender();
+    input.focus();
+  }
+
+  async function palUpdate(query) {
+    palIndex = 0;
+    palItems = await palResults(query);
+    if (!palOpen) return;
+    palRender();
+  }
+
+  if ($('openPalette')) {
+    $('openPalette').addEventListener('click', function () { palOpenWith(''); });
+  }
+  if ($('themeToggle')) {
+    $('themeToggle').addEventListener('click', function () {
+      if (S.theme) S.theme.toggle();
+      syncThemeButton();
+    });
+  }
+  if ($('palette')) {
+    $('palette').addEventListener('mousedown', function (e) {
+      if (e.target === $('palette')) palClose();
+    });
+    $('paletteInput').addEventListener('input', function (e) { palUpdate(e.target.value); });
+    $('paletteInput').addEventListener('keydown', function (e) {
+      if (e.key === 'ArrowDown') { e.preventDefault(); if (palItems.length) { palIndex = (palIndex + 1) % palItems.length; palRender(); } return; }
+      if (e.key === 'ArrowUp') { e.preventDefault(); if (palItems.length) { palIndex = (palIndex - 1 + palItems.length) % palItems.length; palRender(); } return; }
+      if (e.key === 'Enter') { e.preventDefault(); palRun(palIndex); return; }
+      if (e.key === 'Escape') { e.preventDefault(); palClose(); return; }
+      if (e.key === 'Tab') { e.preventDefault(); }
+    });
+  }
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      if (palOpen) palClose(); else palOpenWith('');
+    }
+  });
+  syncThemeButton();
+
   syncClearButtons();
   loadIndexNote();
   route();
