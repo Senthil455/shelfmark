@@ -16,3 +16,14 @@ body:
       description: A rough idea is fine. If it needs a server or a login, say so, because Shelfmark stays local.
     validations:
       required: false
+  - type: dropdown
+    id: woc2027
+    attributes:
+      label: Are you taking part in Winter of Code 2027?
+      description: Pick the first option if you are just reporting something. There is no wrong answer.
+      options:
+        - "No"
+        - "Yes, I am taking part in Winter of Code 2027"
+      default: 0
+    validations:
+      required: true
