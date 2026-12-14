@@ -1,0 +1,37 @@
+name: Feature request
+description: Suggest something Shelfmark should do.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: The problem
+      description: What are you trying to do that Shelfmark makes hard today?
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What you have in mind
+      description: A rough idea is fine. If it needs a server or a login, say so, because Shelfmark stays local.
+    validations:
+      required: false
+  - type: checkboxes
+    id: accessibility
+    attributes:
+      label: Accessibility
+      description: Tick this if the problem stops someone using a screen reader, the keyboard, or high contrast.
+      options:
+        - label: This is an accessibility problem
+          required: false
+  - type: dropdown
+    id: woc2027
+    attributes:
+      label: Are you taking part in Winter of Code 2027?
+      description: Pick the first option if you are just reporting something. There is no wrong answer.
+      options:
+        - "No"
+        - "Yes, I am taking part in Winter of Code 2027"
+      default: 0
+    validations:
+      required: true

@@ -1,0 +1,52 @@
+name: Bug report
+description: Something did not work the way you expected.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks for the report. Please do not paste private page content or anything from a logged-in page."
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead.
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Page and browser
+      description: The site you were on (a domain is enough), plus Chrome, Edge, Brave or Firefox and the version.
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part
+      options:
+        - Sorting into folders
+        - Forgotten reminders
+        - Searching inside pages
+        - Settings
+        - Something else
+    validations:
+      required: true
+  - type: checkboxes
+    id: accessibility
+    attributes:
+      label: Accessibility
+      description: Tick this if the problem stops someone using a screen reader, the keyboard, or high contrast.
+      options:
+        - label: This is an accessibility problem
+          required: false
+  - type: dropdown
+    id: woc2027
+    attributes:
+      label: Are you taking part in Winter of Code 2027?
+      description: Pick the first option if you are just reporting something. There is no wrong answer.
+      options:
+        - "No"
+        - "Yes, I am taking part in Winter of Code 2027"
+      default: 0
+    validations:
+      required: true

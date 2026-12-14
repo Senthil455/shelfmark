@@ -1,0 +1,39 @@
+name: Documentation problem or suggestion
+description: Something in the docs is wrong, missing, or hard to follow.
+labels: ["documentation"]
+body:
+  - type: markdown
+    attributes:
+      value: "Thanks. Point at the page and say what it gets wrong, and that is enough."
+  - type: input
+    id: where
+    attributes:
+      label: Which page or section
+      description: The file name or the link, for example README.md or the Install section.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong with it
+      description: What it says now, and what is wrong or missing.
+    validations:
+      required: true
+  - type: textarea
+    id: better
+    attributes:
+      label: What it should say instead
+      description: A rough rewrite is fine. Leave this blank if you would rather someone else wrote it.
+    validations:
+      required: false
+  - type: dropdown
+    id: woc2027
+    attributes:
+      label: Are you taking part in Winter of Code 2027?
+      description: Pick the first option if you are just reporting something. There is no wrong answer.
+      options:
+        - "No"
+        - "Yes, I am taking part in Winter of Code 2027"
+      default: 0
+    validations:
+      required: true
