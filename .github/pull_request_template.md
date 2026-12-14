@@ -4,6 +4,17 @@
 
 Tick that if it applies and the `woc-2027` label is added for you. Leave it unticked otherwise.
 
+## What kind of change is this
+
+Tick everything that applies. The matching label is added for you.
+
+- [ ] Bug fix
+- [ ] New feature
+- [ ] Documentation only
+- [ ] Tests only
+- [ ] Refactor or cleanup, with no change in behaviour
+- [ ] Accessibility fix
+
 ## What this changes
 
 ## Why
