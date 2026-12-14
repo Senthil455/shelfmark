@@ -473,7 +473,7 @@
       const div = document.createElement('div');
       div.className = 'topic';
       div.style.setProperty('--i', String(Math.min(i, 14)));
-      const h = document.createElement('h3');
+      const h = document.createElement('h2');
       h.appendChild(document.createTextNode(t.folder));
       const count = document.createElement('span');
       count.className = 'chip';

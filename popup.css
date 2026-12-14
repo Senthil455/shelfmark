@@ -7,7 +7,8 @@ body { width: 384px; min-height: 280px; font-size: var(--text-sm); }
   background: var(--paper-2);
 }
 .bar .row { gap: 8px; }
-.wordmark { font-size: var(--text-lg); line-height: 1.1; }
+.wordmark { font-size: var(--text-lg); line-height: 1.1; margin: 0; }
+h1.wordmark { font-weight: inherit; }
 .iconbtn {
   border: none; background: none; color: var(--ink-soft);
   font-size: 15px; padding: 4px 7px; border-radius: var(--radius-xs); line-height: 1;
