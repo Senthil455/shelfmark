@@ -125,7 +125,7 @@
   document.addEventListener('keydown', function (e) {
     if ((e.key === 's' || e.key === 'S') && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      save();
+      S.settle(save(), 'saving settings');
     }
   });
 
@@ -154,5 +154,5 @@
   });
 
   setVersion();
-  load();
+  S.settle(load(), 'loading settings');
 })();
