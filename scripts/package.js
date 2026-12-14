@@ -31,7 +31,7 @@ function runtimeFiles() {
   }
   const missing = files.filter((f) => !fs.existsSync(path.join(ROOT, f)));
   if (missing.length) throw new Error(`missing runtime files: ${missing.join(', ')}`);
-  return files.sort();
+  return files.sort(function (a, b) { return a.localeCompare(b); });
 }
 
 function manifestFor(target) {
