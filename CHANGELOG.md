@@ -6,6 +6,36 @@ All notable changes to Shelfmark are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-14
+
+### Added
+
+- A popup that opens when you save a bookmark. It shows the page, the folder it
+  was filed into, and three actions: Open page, Undo sort, Rules. It stays shut
+  for folder creation, bulk imports and restored bookmarks, two quick saves do
+  not stack windows, and a save older than ten minutes does not reopen on browser
+  start. There is a "When you save" toggle in Settings.
+- The manager is a card grid instead of a list: a tinted monogram per bookmark,
+  the hostname, an age chip, and Open, Done and Remove. Above it, a sticky stat
+  strip, an age filter (All / 30+ / 90+), and a text filter.
+- A Topics page where each folder lists every bookmark it holds, in a scrollable
+  panel, instead of "and N more".
+- A phone layout: one column, a 2x2 stat block, and a fixed bottom bar.
+
+### Fixed
+
+- "Sort my existing bookmarks now" stopped partway through a large library. The
+  run read the whole bookmark tree, then each bookmark node, then that node's
+  children, once per bookmark: roughly 1,400 round trips on a 477-bookmark tree,
+  which died at 65. It now reads the tree once per run, and reports what it did:
+  moved, already sorted, unmatched, failed, and a count per folder.
+- Bookmarks no rule could classify get a second pass that files them by site, so
+  a bulk sort leaves nothing behind.
+
+### Changed
+
+- The tests cover the popup-on-save decision, 41 in total.
+
 ## [0.1.0] - 2026-12-10
 
 ### Added
