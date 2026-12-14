@@ -270,7 +270,7 @@ api.bookmarks.onRemoved.addListener(function (id, info) {
       delete meta[id];
       await S.forgotten.saveMeta(meta);
     } catch (e) {}
-  })();
+  }).catch(function (error) { console.error('Shelfmark: a background task failed', error); });
 });
 
 api.bookmarks.onChanged.addListener(function (id, changeInfo) {
@@ -282,13 +282,13 @@ api.bookmarks.onChanged.addListener(function (id, changeInfo) {
         await S.store.deletePage(m.url).catch(function () {});
         m.url = changeInfo.url;
         await S.forgotten.saveMeta(meta);
-        indexPage(changeInfo.url, changeInfo.title || m.title);
+        S.settle(indexPage(changeInfo.url, changeInfo.title || m.title), 'indexing a changed bookmark');
       } else if (m) {
         if (changeInfo.title) m.title = changeInfo.title;
         await S.forgotten.saveMeta(meta);
       }
     } catch (e) {}
-  })();
+  }).catch(function (error) { console.error('Shelfmark: a background task failed', error); });
 });
 
 /* ---------- visits: a bookmark you opened is no longer forgotten ---------- */
@@ -307,7 +307,7 @@ if (api.history && api.history.onVisited) {
         });
         if (changed) await S.forgotten.saveMeta(meta);
       } catch (e) {}
-    })();
+    }).catch(function (error) { console.error('Shelfmark: a background task failed', error); });
   });
 }
 
@@ -330,7 +330,7 @@ api.alarms.onAlarm.addListener(function (alarm) {
         contextMessage: 'Click to review them'
       });
     } catch (e) {}
-  })();
+  }).catch(function (error) { console.error('Shelfmark: a background task failed', error); });
 });
 
 api.notifications.onClicked.addListener(function (id) {
@@ -378,7 +378,7 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       } catch (e) {
         sendResponse({ error: String(e) });
       }
-    })();
+    }).catch(function (error) { console.error('Shelfmark: a background task failed', error); });
     return true;
   }
 
@@ -399,7 +399,7 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       });
 
       let moved = 0, failed = 0;
-      const sites = Object.keys(groups).sort();
+      const sites = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b); });
       for (let i = 0; i < sites.length; i++) {
         const items = groups[sites[i]];
         const folder = items.length >= 2 ? sites[i] : 'Misc';
