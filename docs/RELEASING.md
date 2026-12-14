@@ -6,8 +6,8 @@ generate and no dependencies to install.
 
 ## Steps
 
-1. Decide the version. Patch for fixes, minor for new behaviour, and keep it in
-   step with the extension: `0.1.0` today.
+1. Decide the version. Patch for fixes, minor for new behaviour. The current
+   one is the `version` in `manifest.json`.
 2. Update `version` in **both** `manifest.json` and `manifest.firefox.json`.
 3. Add a section to `CHANGELOG.md` for that version.
 4. Run `npm run verify`. Both the tests and the manifest check have to pass.
