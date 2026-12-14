@@ -17,6 +17,7 @@ const RUNTIME_FILES = [
   'options.css', 'options.html', 'options.js',
   'popup.css', 'popup.html', 'popup.js',
   'style.css',
+  'lib/theme.js',
   'LICENSE'
 ];
 
