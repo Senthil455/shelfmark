@@ -235,3 +235,5 @@ mark { background: var(--mark); color: inherit; padding: 0 1px; border-radius: 2
 /* in the dark theme the accent is light, so the primary button carries dark ink */
 :root[data-theme="dark"] button.primary { background: var(--accent); border-color: var(--accent); color: #1a1309; }
 :root[data-theme="dark"] button.primary:hover { background: var(--accent-deep); border-color: var(--accent-deep); color: #1a1309; }
+:root[data-theme="dark"] button.danger { color: #ff9b83; border-color: #7a3b2c; }
+:root[data-theme="dark"] button.danger:hover { background: #3a201a; border-color: #b5543c; color: #ffc0ae; }
