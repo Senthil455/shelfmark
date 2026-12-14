@@ -6,6 +6,7 @@
 
 importScripts(
   'lib/compat.js',
+  'lib/autopopup.js',
   'lib/classify.js',
   'lib/tree.js',
   'lib/extract.js',
@@ -24,6 +25,7 @@ const ALARM_NAME = 'shelfmark-digest';
 
 const DEFAULT_SETTINGS = {
   autoOrganize: true,
+  popupOnSave: true,
   remindersEnabled: true,
   staleDays: 14,
   reminderHour: 9,
@@ -78,19 +80,29 @@ async function ensureFolderPath(parentId, titles) {
   return currentId;
 }
 
-async function organizeBookmark(id, url, title) {
-  const s = await getSettings();
-  if (!s.autoOrganize) return null;
+// ctx ({settings, otherRootId}) is optional. Passing it lets a bulk run read the
+// settings and the tree once instead of once per bookmark, which is the difference
+// between a two-second sort and a run long enough for the worker to be killed.
+async function organizeBookmark(id, url, title, ctx) {
+  const s = (ctx && ctx.settings) || await getSettings();
+  if (!s.autoOrganize) return { folder: null, moved: false };
   const folder = S.classify.classify(url, title, s.rules);
-  if (!folder) return null;
-  const treeRes = await p(api.bookmarks.getTree);
-  const otherRoot = S.tree.findOtherRoot(treeRes);
-  if (!otherRoot) return null;
-  const folderId = await ensureFolderPath(otherRoot.id, [PARENT_FOLDER, folder]);
+  if (!folder) return { folder: null, moved: false };
+
+  let otherRootId = ctx && ctx.otherRootId;
+  if (!otherRootId) {
+    const treeRes = await p(api.bookmarks.getTree);
+    const otherRoot = S.tree.findOtherRoot(treeRes);
+    if (!otherRoot) return { folder: null, moved: false };
+    otherRootId = otherRoot.id;
+  }
+
+  const folderId = await ensureFolderPath(otherRootId, [PARENT_FOLDER, folder]);
   const node = await p(api.bookmarks.get, id);
-  if (!node || !node[0] || node[0].parentId === folderId) return folder;
+  if (!node || !node[0]) return { folder: folder, moved: false };
+  if (node[0].parentId === folderId) return { folder: folder, moved: false };
   await p(api.bookmarks.move, id, { parentId: folderId });
-  return folder;
+  return { folder: folder, moved: true };
 }
 
 /* ---------- page-text index ---------- */
@@ -142,9 +154,97 @@ async function drain() {
   draining = false;
 }
 
+/* ---------- popup on save ---------- */
+
+const recentCreations = [];
+
+// Open the toolbar popup if this browser allows it, otherwise a small window.
+// Chrome only lets extensions call action.openPopup() on recent versions, so the
+// window fallback is the path that actually runs on older builds.
+async function openPopup() {
+  try {
+    if (api.action && typeof api.action.openPopup === 'function') {
+      await p(api.action.openPopup);
+      return 'action';
+    }
+  } catch (e) { /* not allowed here, try the next route */ }
+  try {
+    if (api.browserAction && typeof api.browserAction.openPopup === 'function') {
+      await p(api.browserAction.openPopup);
+      return 'browserAction';
+    }
+  } catch (e) { /* fall through */ }
+  try {
+    await p(api.windows.create, {
+      url: api.runtime.getURL('popup.html'),
+      type: 'popup',
+      width: 400,
+      height: 620
+    });
+    return 'window';
+  } catch (e) {
+    return null;
+  }
+}
+
+// Remember what was just saved so the popup can say where it landed.
+async function rememberSave(id, node) {
+  let folder = null;
+  let originalParent = null;
+  try {
+    const found = await p(api.bookmarks.get, id);
+    const me = found && found[0];
+    if (me && me.parentId) {
+      const parentRes = await p(api.bookmarks.get, me.parentId);
+      const parent = parentRes && parentRes[0];
+      if (parent && parent.parentId) {
+        const grandRes = await p(api.bookmarks.get, parent.parentId);
+        const grand = grandRes && grandRes[0];
+        if (grand && grand.title === PARENT_FOLDER) {
+          folder = parent.title || null;
+          originalParent = node.parentId || null;
+        }
+      }
+    }
+  } catch (e) { /* leave folder null; the popup just says it was saved */ }
+
+  const rec = {
+    id: id,
+    url: node.url,
+    title: node.title || node.url,
+    folder: folder,
+    parentId: originalParent,
+    at: Date.now()
+  };
+  try { await p(api.storage.local.set, { lastSaved: rec }); } catch (e) {}
+  return rec;
+}
+
 api.bookmarks.onCreated.addListener(function (id, node) {
   if (!node || !node.url) return;
+  const now = Date.now();
+
+  const decided = getSettings().then(function (settings) {
+    return S.autopopup.shouldOpen({
+      node: node,
+      settings: settings,
+      recent: recentCreations.slice(),
+      now: now
+    });
+  }).catch(function () { return false; });
+
+  recentCreations.push(now);
+  while (recentCreations.length > 12) recentCreations.shift();
+
   enqueue({ id: id, url: node.url, title: node.title || node.url, dateAdded: node.dateAdded || Date.now() });
+
+  decided.then(function (open) {
+    if (!open) return;
+    // Give the sorter a moment so the popup can name the folder it landed in.
+    setTimeout(function () {
+      rememberSave(id, node).then(function () { openPopup(); }).catch(function () {});
+    }, 700);
+  }).catch(function () {});
 });
 
 api.bookmarks.onRemoved.addListener(function (id, info) {
@@ -241,6 +341,60 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     return true;
   }
 
+  if (msg.type === 'undoSort') {
+    (async function () {
+      try {
+        await p(api.bookmarks.move, msg.id, { parentId: msg.parentId });
+        const data = await p(api.storage.local.get, 'lastSaved');
+        const rec = (data && data.lastSaved) || null;
+        if (rec && rec.id === msg.id) {
+          rec.folder = null;
+          rec.parentId = null;
+          await p(api.storage.local.set, { lastSaved: rec });
+        }
+        sendResponse({ moved: true });
+      } catch (e) {
+        sendResponse({ error: String(e) });
+      }
+    })();
+    return true;
+  }
+
+  if (msg.type === 'organizeBySite') {
+    (async function () {
+      const settings = await getSettings();
+      const treeRes = await p(api.bookmarks.getTree);
+      const otherRoot = S.tree.findOtherRoot(treeRes);
+      if (!otherRoot) { sendResponse({ error: 'no other-bookmarks root' }); return; }
+      const all = S.tree.allBookmarks(treeRes);
+      const rest = all.filter(function (b) { return !S.classify.classify(b.url, b.title, settings.rules); });
+
+      const groups = {};
+      rest.forEach(function (b) {
+        let key = 'Misc';
+        try { key = new URL(b.url).hostname.replace(/^www\./i, '').toLowerCase() || 'Misc'; } catch (e) {}
+        (groups[key] = groups[key] || []).push(b);
+      });
+
+      let moved = 0, failed = 0;
+      const sites = Object.keys(groups).sort();
+      for (let i = 0; i < sites.length; i++) {
+        const items = groups[sites[i]];
+        const folder = items.length >= 2 ? sites[i] : 'Misc';
+        let folderId;
+        try { folderId = await ensureFolderPath(otherRoot.id, [PARENT_FOLDER, folder]); }
+        catch (e) { failed += items.length; continue; }
+        for (let j = 0; j < items.length; j++) {
+          try { await p(api.bookmarks.move, items[j].id, { parentId: folderId }); moved++; }
+          catch (e) { failed++; }
+        }
+        if (i % 10 === 9) await new Promise(function (r) { setTimeout(r, 0); });
+      }
+      sendResponse({ total: all.length, considered: rest.length, moved: moved, failed: failed, sites: sites.length });
+    })().catch(function (e) { sendResponse({ error: String(e) }); });
+    return true;
+  }
+
   if (msg.type === 'reindex') {
     (async function () {
       const treeRes = await p(api.bookmarks.getTree);
@@ -280,14 +434,32 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
 
   if (msg.type === 'organizeExisting') {
     (async function () {
+      const settings = await getSettings();
       const treeRes = await p(api.bookmarks.getTree);
+      const otherRoot = S.tree.findOtherRoot(treeRes);
       const all = S.tree.allBookmarks(treeRes);
-      let moved = 0;
+      const ctx = { settings: settings, otherRootId: otherRoot && otherRoot.id };
+
+      let moved = 0, already = 0, unmatched = 0, failed = 0;
+      const folders = {};
       for (let i = 0; i < all.length; i++) {
-        const folder = await organizeBookmark(all[i].id, all[i].url, all[i].title).catch(function () { return null; });
-        if (folder) moved++;
+        const b = all[i];
+        if (!S.classify.classify(b.url, b.title, settings.rules)) { unmatched++; continue; }
+        const res = await organizeBookmark(b.id, b.url, b.title, ctx).catch(function () { return null; });
+        if (!res || !res.folder) { failed++; continue; }
+        if (res.moved) { moved++; folders[res.folder] = (folders[res.folder] || 0) + 1; }
+        else already++;
+        // Keep the worker awake and let the UI breathe on a large library.
+        if (i % 25 === 24) await new Promise(function (r) { setTimeout(r, 0); });
       }
-      sendResponse({ moved: moved, total: all.length });
+      sendResponse({
+        total: all.length,
+        moved: moved,
+        already: already,
+        unmatched: unmatched,
+        failed: failed,
+        folders: folders
+      });
     })().catch(function (e) { sendResponse({ error: String(e) }); });
     return true;
   }

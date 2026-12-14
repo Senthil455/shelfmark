@@ -15,16 +15,32 @@
     <button id="gear" class="iconbtn" title="Settings" aria-label="Settings">&#9881;</button>
   </header>
 
+  <section id="justSaved" class="justsaved" hidden>
+    <div class="jsrow">
+      <span class="tile" id="jsTile">S</span>
+      <div class="jstext">
+        <span class="jslabel" id="jsLabel">Filed on save</span>
+        <span class="jstitle" id="jsTitle"></span>
+        <span class="jsfolder" id="jsFolder"></span>
+      </div>
+    </div>
+    <div class="jsactions">
+      <button id="jsOpen" class="primary" type="button">Open page</button>
+      <button id="jsUndo" type="button" hidden>Undo sort</button>
+      <button id="jsRules" class="ghost" type="button">Rules</button>
+    </div>
+  </section>
+
   <div class="searchbox">
-    <input id="q" type="search" placeholder="Search titles and links&hellip;" autocomplete="off">
+    <input id="q" type="search" placeholder="Search titles and links" autocomplete="off" aria-label="Search bookmarks">
   </div>
   <ul id="results" class="results" hidden></ul>
   <div id="searchHint" class="hint" hidden>Press Enter to search inside saved pages</div>
 
   <section id="forgottenSection">
-    <h2>Forgotten saves</h2>
-    <ul id="forgotten" class="forgotten"></ul>
-    <button id="openManager" class="linkbtn">Review all in Shelfmark &rarr;</button>
+    <h2>Forgotten</h2>
+    <ul id="forgotten" class="minigrid"></ul>
+    <button id="openManager" class="linkbtn" type="button">Review all in Shelfmark &rarr;</button>
   </section>
 
   <footer id="stats" class="stats"></footer>

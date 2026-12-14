@@ -6,11 +6,79 @@
   const q = $('q'), results = $('results'), hint = $('searchHint');
   const forgottenList = $('forgotten'), stats = $('stats');
 
+  function hostOf(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ''); }
+    catch (e) { return String(url || '').replace(/^https?:\/\//, '').split('/')[0]; }
+  }
+  function tint(host) {
+    let h = 0;
+    for (let i = 0; i < host.length; i++) h = (h * 31 + host.charCodeAt(i)) % 100003;
+    return 't' + (h % 5);
+  }
+  function initial(title, host) {
+    const src = (title || host || '?').trim();
+    const m = src.match(/[A-Za-z0-9]/);
+    return (m ? m[0] : '?').toUpperCase();
+  }
+
   function openUrl(url) {
     if (hasApi) { S.api.tabs.create({ url: url }); }
     else { window.open(url, '_blank'); }
   }
 
+  /* ---- just saved ---- */
+  let lastSaved = null;
+
+  function paintJustSaved(rec) {
+    if (!rec || !rec.url) { $('justSaved').hidden = true; return; }
+    const age = Date.now() - (rec.at || 0);
+    if (age > 10 * 60 * 1000) { $('justSaved').hidden = true; return; }
+
+    const host = hostOf(rec.url);
+    const tile = $('jsTile');
+    tile.className = 'tile ' + tint(host);
+    tile.textContent = initial(rec.title, host);
+    $('jsTitle').textContent = rec.title || rec.url;
+    $('jsFolder').textContent = rec.folder
+      ? 'Filed into Auto-sorted / ' + rec.folder
+      : 'Left where you saved it';
+    $('jsLabel').textContent = rec.folder ? 'Filed on save' : 'Saved';
+    $('jsUndo').hidden = !(rec.folder && rec.parentId);
+    $('justSaved').hidden = false;
+  }
+
+  async function loadJustSaved() {
+    if (!hasApi) { paintJustSaved(window.ShelfmarkDemo.lastSaved); return; }
+    try {
+      const data = await S.p(S.api.storage.local.get, 'lastSaved');
+      lastSaved = (data && data.lastSaved) || null;
+    } catch (e) { lastSaved = null; }
+    paintJustSaved(lastSaved);
+  }
+
+  $('jsOpen').addEventListener('click', function () {
+    const rec = lastSaved || window.ShelfmarkDemo.lastSaved;
+    if (rec && rec.url) openUrl(rec.url);
+  });
+
+  $('jsUndo').addEventListener('click', async function () {
+    const rec = lastSaved;
+    if (!rec || !rec.id || !rec.parentId) return;
+    if (!hasApi) { $('jsUndo').hidden = true; return; }
+    try {
+      await S.p(S.api.runtime.sendMessage, { type: 'undoSort', id: rec.id, parentId: rec.parentId });
+      $('jsFolder').textContent = 'Back in its original folder';
+      $('jsLabel').textContent = 'Sort undone';
+      $('jsUndo').hidden = true;
+    } catch (e) { /* the bookmark may already be gone; leave the button */ }
+  });
+
+  $('jsRules').addEventListener('click', function () {
+    if (hasApi) { S.api.runtime.openOptionsPage(); }
+    else { window.open('options.html', '_blank'); }
+  });
+
+  /* ---- search ---- */
   function renderResults(items) {
     results.innerHTML = '';
     if (!items.length) { results.hidden = true; hint.hidden = q.value.trim() === ''; return; }
@@ -59,6 +127,7 @@
     openUrl(url);
   }
 
+  /* ---- forgotten, as a two-column shelf ---- */
   async function loadForgotten() {
     let items = [];
     if (hasApi) {
@@ -67,25 +136,24 @@
         items = (res && res.forgotten) || [];
       } catch (e) { items = []; }
     } else {
-      items = window.ShelfmarkDemo.bookmarks.slice(0, 3);
+      items = window.ShelfmarkDemo.bookmarks.slice(0, 4);
     }
     forgottenList.innerHTML = '';
     if (!items.length) {
       const li = document.createElement('li');
-      li.innerHTML = '<span class="muted">Nothing forgotten. Nice.</span>';
+      li.className = 'none';
+      li.textContent = 'Nothing forgotten. Every saved page has been opened.';
       forgottenList.appendChild(li);
       return;
     }
-    items.slice(0, 3).forEach(function (b) {
+    items.slice(0, 4).forEach(function (b, i) {
       const li = document.createElement('li');
+      li.style.setProperty('--i', String(i));
       const t = document.createElement('span'); t.className = 't'; t.textContent = b.title || b.url;
       const age = document.createElement('span'); age.className = 'age';
       age.textContent = S.remind.ageLabel(b.dateAdded);
       li.appendChild(t); li.appendChild(age);
-      li.addEventListener('click', function () {
-        if (hasApi) S.p(S.api.runtime.sendMessage, { type: 'forgotten' }).catch(function () {});
-        openUrl(b.url);
-      });
+      li.addEventListener('click', function () { openUrl(b.url); });
       forgottenList.appendChild(li);
     });
   }
@@ -95,20 +163,21 @@
       try {
         const res = await S.p(S.api.runtime.sendMessage, { type: 'getState' });
         if (res && !res.error) {
-          stats.textContent = res.indexed + ' of ' + res.totalBookmarks + ' pages indexed · Auto-sort ' + (res.settings.autoOrganize ? 'on' : 'off');
+          stats.textContent = res.indexed + ' of ' + res.totalBookmarks + ' pages searchable · Auto-sort ' + (res.settings.autoOrganize ? 'on' : 'off');
           return;
         }
       } catch (e) {}
     }
-    stats.textContent = '3 of 5 pages indexed · Auto-sort on';
+    stats.textContent = window.ShelfmarkDemo.pages.length + ' of ' + window.ShelfmarkDemo.bookmarks.length + ' pages searchable · Auto-sort on';
   }
 
   $('gear').addEventListener('click', function () {
     if (hasApi) { S.api.runtime.openOptionsPage(); }
-    else { openUrl('options.html'); }
+    else { window.open('options.html', '_blank'); }
   });
   $('openManager').addEventListener('click', function () { openManager('forgotten'); });
 
+  loadJustSaved();
   loadForgotten();
   loadStats();
 })();

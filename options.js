@@ -39,6 +39,7 @@
       try { s = (await S.p(S.api.storage.local.get, 'settings')).settings || {}; } catch (e) {}
     }
     $('autoOrganize').checked = s.autoOrganize !== false;
+    $('popupOnSave').checked = s.popupOnSave !== false;
     $('remindersEnabled').checked = s.remindersEnabled !== false;
     $('staleDays').value = s.staleDays == null ? 14 : s.staleDays;
     $('reminderHour').value = s.reminderHour == null ? 9 : s.reminderHour;
@@ -67,6 +68,7 @@
   $('save').addEventListener('click', async function () {
     const settings = {
       autoOrganize: $('autoOrganize').checked,
+      popupOnSave: $('popupOnSave').checked,
       remindersEnabled: $('remindersEnabled').checked,
       staleDays: parseInt($('staleDays').value, 10) || 14,
       reminderHour: Math.min(23, Math.max(0, parseInt($('reminderHour').value, 10) || 0)),
