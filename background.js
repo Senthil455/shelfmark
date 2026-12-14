@@ -10,6 +10,7 @@ importScripts(
   'lib/classify.js',
   'lib/tree.js',
   'lib/extract.js',
+  'lib/index-fetch.js',
   'lib/search.js',
   'lib/remind.js',
   'lib/store.js',
@@ -110,9 +111,9 @@ async function organizeBookmark(id, url, title, ctx) {
 async function indexPage(url, fallbackTitle) {
   if (!/^https?:/.test(url)) return false;
   try {
-    const res = await fetch(url, { credentials: 'omit', redirect: 'follow' });
-    if (!res.ok) return false;
-    const html = await res.text();
+    const page = await S.indexFetch.fetchPageText(url);
+    if (!page.ok) return false;
+    const html = page.text;
     const text = S.extract.htmlToText(html);
     if (!text) return false;
     await S.store.putPage({
