@@ -743,7 +743,7 @@
   function palRun(i) {
     const item = palItems[i];
     if (!item) return;
-    S.settle(palClose(), 'closing the palette');
+    palClose();
     try { item.run(); } catch (e) {}
   }
 
@@ -799,7 +799,7 @@
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      if (palOpen) S.settle(palClose(), 'closing the palette'); else S.settle(palOpenWith(''), 'opening the palette');
+      if (palOpen) palClose(); else S.settle(palOpenWith(''), 'opening the palette');
     }
   });
   syncThemeButton();
