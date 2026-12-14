@@ -1,0 +1,227 @@
+# Labels an issue or a pull request from what the person wrote and, for pull
+# requests, from the paths the change touches.
+#
+# Two triggers, one step:
+#   - issues: labels a new issue the moment it is created.
+#   - push to main: when a pull request is merged, its commit lands on main and
+#     this resolves that commit back to the pull request and labels it. This
+#     works for a merge commit, a squash and a rebase, and for a pull request
+#     opened from a fork, without checking anything out and without running any
+#     contributor code. It also needs no repository Actions setting.
+#
+# What gets applied:
+#   - woc-2027 marks a Winter of Code 2027 contribution.
+#   - A type label says what kind of change it is: bug, enhancement,
+#     documentation, tests, refactor, accessibility, and the two path labels the
+#     repository already uses, github_actions and dependencies.
+#
+# Issue forms carry their own type label in front matter, so a bug report is
+# labelled bug before this runs. This step adds the accessibility label, which a
+# form cannot set, and the marker.
+#
+# Only the body text and the list of changed file names are read. Nothing from a
+# pull request is ever checked out, evaluated or passed to a shell.
+
+name: Winter of Code and type labels
+
+on:
+  issues:
+    types: [opened, edited, reopened]
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+      - name: Apply the marker and the type labels
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8.0.0
+        with:
+          script: |
+            const WOC = 'woc-2027';
+            const MAX_FILES = 300;
+            const MAX_LABELS = 5;
+            const MAX_PULLS = 3;
+
+            // The wording of each ticked box in the pull request template, and
+            // of the accessibility checkbox in the issue forms. Matched loosely
+            // so a rewording still lands, and only ever tested against text.
+            const TYPE_RULES = [
+              { label: 'bug', pattern: /\bbug\b/i },
+              { label: 'enhancement', pattern: /new feature|feature request|enhancement/i },
+              { label: 'documentation', pattern: /documentation|\bdocs?\b|readme/i },
+              { label: 'tests', pattern: /\btests?\b|test coverage/i },
+              { label: 'refactor', pattern: /refactor|clean\s*-?\s*up|no change in behaviour/i },
+              { label: 'accessibility', pattern: /accessib/i }
+            ];
+
+            function slice(body) {
+              return String(body || '').slice(0, 20000);
+            }
+
+            // An issue form renders a dropdown answer as "### Question" then the
+            // chosen option on its own line. The pull request template asks for a
+            // ticked checkbox. Both count, and the wording is matched loosely so
+            // "Winter of Code 2027", "winter of code" and "ECWOC" all work.
+            function saysYes(text) {
+              const marker = /winter of code|ecwoc/i;
+              const ticked = text.split('\n').some((line) => /^\s*[-*]\s*\[[xX]\]/.test(line) && marker.test(line));
+              const chosen = text.split('\n').some((line) => /^\s*yes\b/i.test(line) && marker.test(line));
+              return ticked || chosen;
+            }
+
+            function tickedLines(text) {
+              const out = [];
+              for (const line of text.split('\n')) {
+                const m = line.match(/^\s*[-*]\s*\[[xX]\]\s*(.*)$/);
+                if (m && m[1].trim()) out.push(m[1].trim());
+              }
+              return out;
+            }
+
+            function section(text, heading) {
+              const lines = text.split('\n');
+              const start = lines.findIndex((line) => heading.test(line));
+              if (start === -1) return null;
+              const kept = [];
+              for (let i = start + 1; i < lines.length; i++) {
+                if (/^\s*#{1,6}\s/.test(lines[i])) break;
+                kept.push(lines[i]);
+              }
+              return kept.join('\n');
+            }
+
+            function typesFromBody(text) {
+              const part = section(text, /^\s*#{2,6}\s*what kind of change/i);
+              const lines = tickedLines(part === null ? text : part);
+              const found = new Set();
+              for (const line of lines) {
+                for (const rule of TYPE_RULES) {
+                  if (rule.pattern.test(line)) found.add(rule.label);
+                }
+              }
+              return found;
+            }
+
+            // A pull request that only touches docs, or only touches tests, says
+            // so by its paths. Anything mixed is left to what the author ticked.
+            function typesFromPaths(files) {
+              const found = new Set();
+              if (!files.length) return found;
+              const every = (re) => files.every((f) => re.test(f));
+              const any = (re) => files.some((f) => re.test(f));
+              if (every(/(^|\/)docs?\//i) || every(/\.(md|markdown)$/i)) found.add('documentation');
+              if (every(/(^|\/)tests?\//i)) found.add('tests');
+              if (any(/^\.github\/workflows\//i)) found.add('github_actions');
+              if (any(/(^|\/)(package\.json|package-lock\.json|yarn\.lock|pnpm-lock\.yaml)$/i)) found.add('dependencies');
+              return found;
+            }
+
+            async function changedFiles(number) {
+              const { owner, repo } = context.repo;
+              const files = [];
+              for (let page = 1; page <= 3 && files.length < MAX_FILES; page++) {
+                const res = await github.rest.pulls.listFiles({
+                  owner,
+                  repo,
+                  pull_number: number,
+                  per_page: 100,
+                  page
+                });
+                const batch = (res && res.data) || [];
+                for (const file of batch) {
+                  if (file && file.filename) files.push(file.filename);
+                }
+                if (batch.length < 100) break;
+              }
+              return files.slice(0, MAX_FILES);
+            }
+
+            async function apply(item, wanted) {
+              const existing = (item.labels || []).map((l) => (typeof l === 'string' ? l : l.name));
+              const missing = [...wanted].filter((label) => !existing.includes(label)).slice(0, MAX_LABELS);
+              if (!missing.length) {
+                core.notice(`No label change for #${item.number}: wanted=${[...wanted].join(',') || 'none'} has=${existing.join(',') || 'none'}`);
+                return;
+              }
+              const { owner, repo } = context.repo;
+              await github.rest.issues.addLabels({ owner, repo, issue_number: item.number, labels: missing });
+              core.notice(`Applied ${missing.join(', ')} to #${item.number}`);
+            }
+
+            async function labelIssue(issue) {
+              if (issue.user && issue.user.type === 'Bot') return;
+              const text = slice(issue.body);
+              const wanted = new Set();
+              if (saysYes(text)) wanted.add(WOC);
+              // Type labels are applied when the issue is first seen, not on every
+              // edit, so a maintainer who removes one is not fought by the next
+              // typo fix. The marker still follows an edit, because a contributor
+              // may tick that box later.
+              if (['opened', 'reopened'].includes(context.payload.action)) {
+                for (const label of typesFromBody(text)) wanted.add(label);
+              }
+              await apply(issue, wanted);
+            }
+
+            async function labelPullRequest(pr) {
+              if (pr.user && pr.user.type === 'Bot') return;
+              const text = slice(pr.body);
+              const wanted = new Set();
+              if (saysYes(text)) wanted.add(WOC);
+              for (const label of typesFromBody(text)) wanted.add(label);
+              for (const label of typesFromPaths(await changedFiles(pr.number))) wanted.add(label);
+              await apply(pr, wanted);
+            }
+
+            // A merge puts one commit on main: the merge commit, or the single
+            // squashed commit, or the last commit of a rebase. GitHub keeps the
+            // link from that commit back to the pull request it came from.
+            async function labelMergedPullRequests() {
+              const { owner, repo } = context.repo;
+              const shas = [];
+              const head = context.payload.head_commit && context.payload.head_commit.id;
+              if (head) shas.push(head);
+              const commits = (context.payload.commits || []).slice().reverse();
+              for (const c of commits) {
+                if (c && c.id && !shas.includes(c.id)) shas.push(c.id);
+              }
+
+              const done = new Set();
+              for (const sha of shas.slice(0, 5)) {
+                const res = await github.rest.repos.listPullRequestsAssociatedWithCommit({
+                  owner,
+                  repo,
+                  commit_sha: sha
+                });
+                const found = ((res && res.data) || []).filter((pr) => pr && pr.number && pr.merged_at && !done.has(pr.number));
+                for (const pr of found) {
+                  if (done.size >= MAX_PULLS) break;
+                  done.add(pr.number);
+                  await labelPullRequest(pr);
+                }
+                if (done.size) break;
+              }
+
+              if (!done.size) core.notice(`No merged pull request found for ${shas.length} pushed commit(s)`);
+            }
+
+            async function main() {
+              if (context.payload.issue) {
+                await labelIssue(context.payload.issue);
+                return;
+              }
+              if (context.payload.head_commit || context.payload.commits) {
+                await labelMergedPullRequests();
+                return;
+              }
+              core.notice('Nothing to label for this event');
+            }
+
+            main().catch((err) => core.setFailed(err && err.message ? err.message : String(err)));
