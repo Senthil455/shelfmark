@@ -27,9 +27,22 @@ window.ShelfmarkDemo = {
     { url: 'https://ciechanow.ski/gears/', title: 'Gears', addedAt: Date.now() - 18 * 86400000, text: 'Interactive article about gears, gear ratios and how they transmit motion. Includes animated diagrams of involute gear teeth and planetary gear sets.' }
   ],
   topics: [
-    { folder: 'Dev', items: ['bookmarks - Mozilla | MDN', 'garrytan/gstack: my Claude Code setup', 'A complete guide to CSS grid', 'Appropriate Uses For SQLite', 'Gears, an interactive explainer'] },
-    { folder: 'Reading', items: ['Cocktail ideas for a small party', 'Shelved - Revisit forgotten bookmarks'] },
-    { folder: 'Videos', items: ['Build a Chrome extension in 20 minutes'] },
-    { folder: 'Products', items: ['Karakeep - the bookmark-everything app'] }
+    { folder: 'Dev', items: [
+      { title: 'bookmarks - Mozilla | MDN', url: 'https://developer.mozilla.org/en-US/docs/Mozilla/Add-ons/WebExtensions/API/bookmarks' },
+      { title: 'garrytan/gstack: my Claude Code setup', url: 'https://github.com/garrytan/gstack' },
+      { title: 'A complete guide to CSS grid', url: 'https://www.smashingmagazine.com/2023/02/guide-css-grid/' },
+      { title: 'Appropriate Uses For SQLite', url: 'https://sqlite.org/whentouse.html' },
+      { title: 'Gears, an interactive explainer', url: 'https://ciechanow.ski/gears/' }
+    ] },
+    { folder: 'Reading', items: [
+      { title: 'Cocktail ideas for a small party', url: 'https://danluu.com/cocktail-ideas/' },
+      { title: 'Shelved - Revisit forgotten bookmarks', url: 'https://zektek.com/shelved/' }
+    ] },
+    { folder: 'Videos', items: [
+      { title: 'Build a Chrome extension in 20 minutes', url: 'https://www.youtube.com/watch?v=dQw4w9WgXcQ' }
+    ] },
+    { folder: 'Products', items: [
+      { title: 'Karakeep - the bookmark-everything app', url: 'https://karakeep.app' }
+    ] }
   ]
 };

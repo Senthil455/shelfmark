@@ -8,13 +8,20 @@
   function renderRules() {
     const tbody = document.querySelector('#rulesTable tbody');
     tbody.innerHTML = '';
+    if (!rules.length) {
+      const tr = document.createElement('tr');
+      tr.className = 'tablerow-empty';
+      tr.innerHTML = '<td colspan="4">No rules yet. Add one, or reset to the defaults.</td>';
+      tbody.appendChild(tr);
+      return;
+    }
     rules.forEach(function (r, i) {
       const tr = document.createElement('tr');
       tr.innerHTML =
-        '<td><input type="text" data-f="folder" value=""></td>' +
-        '<td><input type="text" data-f="domains" placeholder="github.com, gitlab.com"></td>' +
-        '<td><input type="text" data-f="keywords" placeholder="api docs, sdk"></td>' +
-        '<td><button class="delRule" title="Delete rule">&times;</button></td>';
+        '<td data-label="Folder"><input type="text" data-f="folder" value="" aria-label="Folder for rule ' + (i + 1) + '"></td>' +
+        '<td data-label="Domains"><input type="text" data-f="domains" placeholder="github.com, gitlab.com" aria-label="Domains for rule ' + (i + 1) + '"></td>' +
+        '<td data-label="Keywords"><input type="text" data-f="keywords" placeholder="api docs, sdk" aria-label="Keywords for rule ' + (i + 1) + '"></td>' +
+        '<td><button class="delRule" type="button" title="Delete rule" aria-label="Delete rule ' + (i + 1) + '">&times;</button></td>';
       tr.querySelector('[data-f="folder"]').value = r.folder;
       tr.querySelector('[data-f="domains"]').value = (r.domains || []).join(', ');
       tr.querySelector('[data-f="keywords"]').value = (r.keywords || []).join(', ');
@@ -23,14 +30,30 @@
           const f = inp.getAttribute('data-f');
           if (f === 'folder') rules[i].folder = inp.value;
           else rules[i][f] = inp.value.split(',').map(function (s) { return s.trim(); }).filter(Boolean);
+          markDirty();
         });
       });
       tr.querySelector('.delRule').addEventListener('click', function () {
         rules.splice(i, 1);
         renderRules();
+        markDirty();
       });
       tbody.appendChild(tr);
     });
+  }
+
+  let dirty = false;
+  function markDirty() {
+    dirty = true;
+    $('saveMsg').textContent = '';
+    $('save').classList.add('dirty');
+  }
+
+  function setVersion() {
+    try {
+      const v = hasApi ? S.api.runtime.getManifest().version : '0.2.0';
+      $('versionChip').textContent = 'v' + v;
+    } catch (e) { $('versionChip').textContent = ''; }
   }
 
   async function load() {
@@ -57,15 +80,24 @@
   }
 
   $('addRule').addEventListener('click', function () {
-    rules.push({ folder: 'New folder', domains: [], keywords: [] });
+    rules.push({ folder: '', domains: [], keywords: [] });
     renderRules();
+    markDirty();
+    const rows = document.querySelectorAll('#rulesTable tbody tr');
+    const last = rows[rows.length - 1];
+    if (last) {
+      const first = last.querySelector('input');
+      if (first) first.focus();
+    }
   });
   $('resetRules').addEventListener('click', function () {
+    if (!window.confirm('Put back the default sorting rules? Your own rules are replaced.')) return;
     rules = JSON.parse(JSON.stringify(S.classify.DEFAULT_RULES));
     renderRules();
+    markDirty();
   });
 
-  $('save').addEventListener('click', async function () {
+  async function save() {
     const settings = {
       autoOrganize: $('autoOrganize').checked,
       popupOnSave: $('popupOnSave').checked,
@@ -83,7 +115,25 @@
     } else {
       $('saveMsg').textContent = 'Saved (preview mode).';
     }
-    setTimeout(function () { $('saveMsg').textContent = ''; }, 2500);
+    dirty = false;
+    $('save').classList.remove('dirty');
+    setTimeout(function () { if (!dirty) $('saveMsg').textContent = ''; }, 2600);
+  }
+
+  $('save').addEventListener('click', save);
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.key === 's' || e.key === 'S') && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      save();
+    }
+  });
+
+  document.querySelectorAll('input[type="checkbox"]').forEach(function (c) {
+    c.addEventListener('change', markDirty);
+  });
+  document.querySelectorAll('input[type="number"]').forEach(function (n) {
+    n.addEventListener('input', markDirty);
   });
 
   $('reindex').addEventListener('click', async function () {
@@ -103,5 +153,6 @@
     }
   });
 
+  setVersion();
   load();
 })();

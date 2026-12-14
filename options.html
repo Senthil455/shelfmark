@@ -8,54 +8,74 @@
 <link rel="stylesheet" href="options.css">
 </head>
 <body>
-  <main class="wrap">
-    <div class="brand row">
-      <img src="icons/icon48.png" width="26" height="26" alt="">
-      <span class="wordmark">Shelfmark settings</span>
-    </div>
+  <a class="skip" href="#main">Skip to settings</a>
+  <main class="wrap" id="main">
+    <header class="pagehead">
+      <div class="brand row">
+        <img src="icons/icon48.png" width="26" height="26" alt="">
+        <div>
+          <span class="wordmark">Shelfmark</span>
+          <span class="count" id="versionChip"></span>
+        </div>
+      </div>
+      <p class="muted">Everything here stays in this browser. There is no account and no server.</p>
+    </header>
 
-    <section>
-      <h2>Auto-sort</h2>
-      <label class="row"><input type="checkbox" id="autoOrganize"> Sort new bookmarks into topic folders automatically</label>
+    <section aria-labelledby="h-sort">
+      <div class="sechead">
+        <h2 id="h-sort">Auto-sort</h2>
+        <p class="muted">New bookmarks are filed into a folder under &ldquo;Auto-sorted&rdquo;. Rules run top to bottom, and the first match wins.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="autoOrganize"> Sort new bookmarks into topic folders automatically</label>
       <div id="rulesBox">
-        <p class="muted">Rules: a bookmark goes to the first folder whose domain or keyword matches.</p>
         <table id="rulesTable">
-          <thead><tr><th>Folder</th><th>Domains</th><th>Keywords</th><th></th></tr></thead>
+          <thead><tr><th scope="col">Folder</th><th scope="col">Domains</th><th scope="col">Keywords</th><th scope="col"><span class="sr-only">Remove</span></th></tr></thead>
           <tbody></tbody>
         </table>
-        <button id="addRule">+ Add rule</button>
-        <button id="resetRules" class="linklike">Reset to defaults</button>
+        <p class="helper muted">A domain matches that host or any subdomain of it. Keywords match the page title.</p>
+        <div class="tablefoot">
+          <button id="addRule" type="button">+ Add rule</button>
+          <button id="resetRules" class="ghost" type="button">Reset to defaults</button>
+        </div>
       </div>
     </section>
 
-    <section>
-      <h2>When you save</h2>
-      <label class="row"><input type="checkbox" id="popupOnSave"> Open the Shelfmark popup when I bookmark a page</label>
-      <p class="muted">Shows where the bookmark was filed, with a link to undo the sort. Bulk imports stay quiet.</p>
+    <section aria-labelledby="h-save">
+      <div class="sechead">
+        <h2 id="h-save">When you save</h2>
+        <p class="muted">The popup shows where the bookmark was filed, with a link to undo the sort. Bulk imports stay quiet.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="popupOnSave"> Open the Shelfmark popup when I bookmark a page</label>
     </section>
 
-    <section>
-      <h2>Reminders</h2>
-      <label class="row"><input type="checkbox" id="remindersEnabled"> Remind me about bookmarks I never opened</label>
-      <div class="grid">
-        <label>Forgotten after <input type="number" id="staleDays" min="1" max="365"> days</label>
-        <label>Remind at <input type="number" id="reminderHour" min="0" max="23"> :00</label>
-        <label>Show at most <input type="number" id="maxPerReminder" min="1" max="10"> per reminder</label>
+    <section aria-labelledby="h-remind">
+      <div class="sechead">
+        <h2 id="h-remind">Reminders</h2>
+        <p class="muted">Once a day, Shelfmark lists a few pages you saved and never opened again.</p>
+      </div>
+      <label class="check"><input type="checkbox" id="remindersEnabled"> Remind me about bookmarks I never opened</label>
+      <div class="fields">
+        <label class="fieldrow">Forgotten after <input type="number" id="staleDays" min="1" max="365" inputmode="numeric"> days</label>
+        <label class="fieldrow">Remind at <input type="number" id="reminderHour" min="0" max="23" inputmode="numeric"> :00</label>
+        <label class="fieldrow">Show at most <input type="number" id="maxPerReminder" min="1" max="10" inputmode="numeric"> per reminder</label>
       </div>
     </section>
 
-    <section>
-      <h2>Page index</h2>
-      <p class="muted" id="indexStatus"></p>
+    <section aria-labelledby="h-index">
+      <div class="sechead">
+        <h2 id="h-index">Page index</h2>
+        <p class="muted" id="indexStatus"></p>
+      </div>
       <div class="row">
-        <button id="reindex">Index all my bookmarks now</button>
-        <button id="clearIndex" class="danger">Clear the index</button>
+        <button id="reindex" type="button">Index all my bookmarks now</button>
+        <button id="clearIndex" class="danger" type="button">Clear the index</button>
       </div>
     </section>
 
     <div class="savebar">
-      <button id="save" class="primary">Save settings</button>
-      <span id="saveMsg" class="muted"></span>
+      <button id="save" class="primary" type="button">Save settings</button>
+      <span id="saveMsg" class="savemsg" role="status" aria-live="polite"></span>
+      <span class="savetip muted">or press <span class="kbd">&#8984;</span><span class="kbd">S</span></span>
     </div>
   </main>
 

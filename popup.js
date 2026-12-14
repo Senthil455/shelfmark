@@ -38,10 +38,19 @@
     const tile = $('jsTile');
     tile.className = 'tile ' + tint(host);
     tile.textContent = initial(rec.title, host);
+    tile.setAttribute('aria-hidden', 'true');
     $('jsTitle').textContent = rec.title || rec.url;
-    $('jsFolder').textContent = rec.folder
-      ? 'Filed into Auto-sorted / ' + rec.folder
-      : 'Left where you saved it';
+    const folder = $('jsFolder');
+    folder.textContent = '';
+    if (rec.folder) {
+      folder.appendChild(document.createTextNode('Filed into Auto-sorted / '));
+      const b = document.createElement('span');
+      b.className = 'mono';
+      b.textContent = rec.folder;
+      folder.appendChild(b);
+    } else {
+      folder.textContent = 'Left where you saved it';
+    }
     $('jsLabel').textContent = rec.folder ? 'Filed on save' : 'Saved';
     $('jsUndo').hidden = !(rec.folder && rec.parentId);
     $('justSaved').hidden = false;
@@ -79,15 +88,20 @@
   });
 
   /* ---- search ---- */
+  function syncClear() { $('qClear').hidden = !q.value; }
+
   function renderResults(items) {
     results.innerHTML = '';
     if (!items.length) { results.hidden = true; hint.hidden = q.value.trim() === ''; return; }
     items.slice(0, 8).forEach(function (b) {
       const li = document.createElement('li');
+      const btn = document.createElement('button');
+      btn.type = 'button';
       const t = document.createElement('span'); t.className = 't'; t.textContent = b.title || b.url;
-      const u = document.createElement('span'); u.className = 'u'; u.textContent = b.url;
-      li.appendChild(t); li.appendChild(u);
-      li.addEventListener('click', function () { openUrl(b.url); });
+      const u = document.createElement('span'); u.className = 'u'; u.textContent = hostOf(b.url);
+      btn.appendChild(t); btn.appendChild(u);
+      btn.addEventListener('click', function () { openUrl(b.url); });
+      li.appendChild(btn);
       results.appendChild(li);
     });
     results.hidden = false;
@@ -96,6 +110,7 @@
 
   let debounce = null;
   q.addEventListener('input', function () {
+    syncClear();
     clearTimeout(debounce);
     const query = q.value.trim();
     if (!query) { renderResults([]); hint.hidden = true; return; }
@@ -111,12 +126,36 @@
         });
         renderResults(demo);
       }
-    }, 180);
+    }, 90);
+  });
+
+  $('qClear').addEventListener('click', function () {
+    q.value = '';
+    syncClear();
+    renderResults([]);
+    hint.hidden = true;
+    q.focus();
   });
 
   q.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowDown' && !results.hidden) {
+      const first = results.querySelector('button');
+      if (first) { e.preventDefault(); first.focus(); }
+      return;
+    }
     if (e.key === 'Enter' && q.value.trim()) {
       openManager('search', q.value.trim());
+    }
+  });
+
+  results.addEventListener('keydown', function (e) {
+    const buttons = Array.prototype.slice.call(results.querySelectorAll('button'));
+    const i = buttons.indexOf(document.activeElement);
+    if (e.key === 'ArrowDown' && i > -1 && i < buttons.length - 1) { e.preventDefault(); buttons[i + 1].focus(); }
+    if (e.key === 'ArrowUp' && i > -1) {
+      e.preventDefault();
+      if (i === 0) q.focus();
+      else buttons[i - 1].focus();
     }
   });
 
@@ -149,11 +188,17 @@
     items.slice(0, 4).forEach(function (b, i) {
       const li = document.createElement('li');
       li.style.setProperty('--i', String(i));
+      li.tabIndex = 0;
+      li.setAttribute('role', 'link');
+      li.setAttribute('aria-label', 'Open ' + (b.title || b.url));
       const t = document.createElement('span'); t.className = 't'; t.textContent = b.title || b.url;
       const age = document.createElement('span'); age.className = 'age';
       age.textContent = S.remind.ageLabel(b.dateAdded);
       li.appendChild(t); li.appendChild(age);
       li.addEventListener('click', function () { openUrl(b.url); });
+      li.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openUrl(b.url); }
+      });
       forgottenList.appendChild(li);
     });
   }
@@ -163,12 +208,12 @@
       try {
         const res = await S.p(S.api.runtime.sendMessage, { type: 'getState' });
         if (res && !res.error) {
-          stats.textContent = res.indexed + ' of ' + res.totalBookmarks + ' pages searchable · Auto-sort ' + (res.settings.autoOrganize ? 'on' : 'off');
+          stats.textContent = res.indexed + ' of ' + res.totalBookmarks + ' pages searchable \u00b7 Auto-sort ' + (res.settings.autoOrganize ? 'on' : 'off');
           return;
         }
       } catch (e) {}
     }
-    stats.textContent = window.ShelfmarkDemo.pages.length + ' of ' + window.ShelfmarkDemo.bookmarks.length + ' pages searchable · Auto-sort on';
+    stats.textContent = window.ShelfmarkDemo.pages.length + ' of ' + window.ShelfmarkDemo.bookmarks.length + ' pages searchable \u00b7 Auto-sort on';
   }
 
   $('gear').addEventListener('click', function () {
@@ -177,7 +222,17 @@
   });
   $('openManager').addEventListener('click', function () { openManager('forgotten'); });
 
-  loadJustSaved();
+  /* Escape clears the search, then closes the popup */
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Escape') return;
+    if (q.value) { q.value = ''; syncClear(); renderResults([]); hint.hidden = true; q.focus(); return; }
+    if (hasApi && S.api.windows && S.api.windows.getCurrent) { window.close(); }
+  });
+
+  loadJustSaved().then(function () {
+    if ($('justSaved').hidden) q.focus();
+    else $('jsOpen').focus();
+  });
   loadForgotten();
   loadStats();
 })();

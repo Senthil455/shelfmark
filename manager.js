@@ -42,6 +42,8 @@
     else { window.open(url, '_blank'); }
   }
 
+  function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
+
   /* ---- stats ---- */
   const stats = { saved: 0, indexed: 0, forgotten: 0, topics: 0 };
   function paintStats() {
@@ -49,6 +51,9 @@
     $('statIndexed').textContent = stats.indexed;
     $('statForgotten').textContent = stats.forgotten;
     $('statTopics').textContent = stats.topics;
+    $('navForgotten').textContent = stats.forgotten || '';
+    $('navIndexed').textContent = stats.indexed || '';
+    $('navTopics').textContent = stats.topics || '';
   }
 
   /* ---- view routing ---- */
@@ -64,7 +69,10 @@
       $('view-' + v).hidden = v !== view;
     });
     document.querySelectorAll('.navlink, .mobilebar a').forEach(function (a) {
-      a.classList.toggle('active', a.getAttribute('data-view') === view);
+      const on = a.getAttribute('data-view') === view;
+      a.classList.toggle('active', on);
+      if (on) a.setAttribute('aria-current', 'page');
+      else a.removeAttribute('aria-current');
     });
   }
 
@@ -78,6 +86,7 @@
     if (r.view === 'search') {
       const q = r.params.get('q') || '';
       $('bigSearch').value = q;
+      syncClearButtons();
       if (q) runSearch(q);
       else renderSearchIdle();
     }
@@ -97,6 +106,7 @@
     const tile = document.createElement('span');
     tile.className = 'tile ' + tint(host);
     tile.textContent = initial(item.title, host);
+    tile.setAttribute('aria-hidden', 'true');
 
     const ttl = document.createElement('div');
     ttl.className = 'ttl';
@@ -133,7 +143,7 @@
     meta.className = 'cardmeta';
     if (item.dateAdded) {
       const age = document.createElement('span');
-      age.className = 'chip';
+      age.className = 'chip mono';
       age.textContent = S.remind.ageLabel(item.dateAdded);
       meta.appendChild(age);
     }
@@ -158,7 +168,8 @@
         const done = document.createElement('button');
         done.type = 'button';
         done.textContent = 'Done';
-        done.addEventListener('click', function () { opts.onDone(); li.remove(); });
+        done.setAttribute('aria-label', 'Mark as opened: ' + (item.title || item.url));
+        done.addEventListener('click', function () { opts.onDone(); li.remove(); updateForgottenCount(); });
         acts.appendChild(done);
       }
       if (opts.onRemove) {
@@ -166,7 +177,8 @@
         del.type = 'button';
         del.className = 'ghost danger';
         del.textContent = 'Remove';
-        del.addEventListener('click', function () { opts.onRemove(); li.remove(); });
+        del.setAttribute('aria-label', 'Remove bookmark: ' + (item.title || item.url));
+        del.addEventListener('click', function () { opts.onRemove(); li.remove(); updateForgottenCount(); });
         acts.appendChild(del);
       }
       li.appendChild(acts);
@@ -193,12 +205,27 @@
     return (String(b.title || '') + ' ' + String(b.url || '')).toLowerCase().indexOf(q) !== -1;
   }
 
+  function visibleForgotten() {
+    return forgottenItems.filter(matchesFilter);
+  }
+
+  function updateForgottenCount() {
+    const shown = visibleForgotten().length;
+    const total = forgottenItems.length;
+    const filtered = shown !== total;
+    $('forgottenCount').textContent = total ? (filtered ? shown + ' of ' + total : plural(total, 'page', 'pages')) : '';
+    stats.forgotten = total;
+    $('statForgotten').textContent = total;
+    $('navForgotten').textContent = total || '';
+  }
+
   function paintForgotten() {
     const list = $('forgottenList');
     list.innerHTML = '';
-    const shown = forgottenItems.filter(matchesFilter);
+    const shown = visibleForgotten();
+    updateForgottenCount();
     if (!forgottenItems.length) {
-      list.appendChild(emptyEl('Nothing forgotten.', 'Every saved page has been opened at least once.'));
+      list.appendChild(emptyEl('Nothing forgotten.', 'Every page you saved has been opened at least once. Save something new and it will show up here once it has been sitting a while.'));
       return;
     }
     if (!shown.length) {
@@ -219,8 +246,7 @@
   async function loadForgotten() {
     const list = $('forgottenList');
     list.innerHTML = '';
-    const loading = emptyEl('Reading your shelf…', '');
-    list.appendChild(loading);
+    list.appendChild(emptyEl('Reading your shelf…', ''));
     let items = [];
     if (hasApi) {
       try {
@@ -231,7 +257,6 @@
       items = window.ShelfmarkDemo.bookmarks;
     }
     forgottenItems = items || [];
-    stats.forgotten = forgottenItems.length;
     paintStats();
     paintForgotten();
   }
@@ -240,42 +265,104 @@
     if (hasApi) S.forgotten.markOpened(b.id).catch(function () {});
   }
 
-  $('filterText').addEventListener('input', paintForgotten);
+  function syncClearButtons() {
+    $('filterClear').hidden = !$('filterText').value;
+    $('searchClear').hidden = !$('bigSearch').value;
+  }
+
+  $('filterText').addEventListener('input', function () { syncClearButtons(); paintForgotten(); });
+  $('filterClear').addEventListener('click', function () {
+    $('filterText').value = '';
+    syncClearButtons();
+    paintForgotten();
+    $('filterText').focus();
+  });
+
   document.querySelectorAll('.segbtn').forEach(function (btn) {
     btn.addEventListener('click', function () {
-      document.querySelectorAll('.segbtn').forEach(function (b) { b.classList.remove('active'); });
+      document.querySelectorAll('.segbtn').forEach(function (b) {
+        b.classList.remove('active');
+        b.setAttribute('aria-pressed', 'false');
+      });
       btn.classList.add('active');
+      btn.setAttribute('aria-pressed', 'true');
       ageFilter = Number(btn.getAttribute('data-age')) || 0;
       paintForgotten();
     });
   });
 
   /* ---- search ---- */
-  function renderSearchIdle() {
-    const out = $('searchResults');
-    out.innerHTML = '';
-    out.appendChild(emptyEl('Type a phrase you remember.', 'Search runs over the text of every saved page, not just the title.'));
+  function pickExamples(docs) {
+    const out = [];
+    docs.forEach(function (d) {
+      const title = String(d.title || '');
+      const text = String(d.text || '').toLowerCase();
+      const words = title.match(/[A-Za-z][A-Za-z-]{4,}/g) || [];
+      for (let i = 0; i < words.length && out.length < 3; i++) {
+        const w = words[i].toLowerCase();
+        if (out.indexOf(w) !== -1) continue;
+        // only offer a word that actually appears in a page's text, so a click cannot dead-end
+        if (text.indexOf(w) !== -1) out.push(w);
+      }
+    });
+    return out;
   }
 
-  async function runSearch(query) {
+  async function renderSearchIdle() {
     const out = $('searchResults');
     out.innerHTML = '';
-    out.appendChild(emptyEl('Searching…', ''));
-    let docs = [];
-    if (hasApi) {
-      try { docs = await S.store.getAllPages(); } catch (e) { docs = []; }
-    } else {
-      docs = window.ShelfmarkDemo.pages;
+    $('searchCount').textContent = '';
+    const li = emptyEl('Type a phrase you remember.', 'Search runs over the text of every saved page, not just the title.');
+    const docs = await allDocs();
+    const examples = pickExamples(docs);
+    if (examples.length) {
+      const box = document.createElement('div');
+      box.className = 'examples';
+      examples.forEach(function (q) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.textContent = q;
+        b.addEventListener('click', function () {
+          $('bigSearch').value = q;
+          syncClearButtons();
+          runSearch(q);
+          $('bigSearch').focus();
+        });
+        box.appendChild(b);
+      });
+      li.appendChild(box);
     }
+    out.appendChild(li);
+  }
+
+  let docsCache = null;
+  async function allDocs() {
+    if (docsCache) return docsCache;
+    if (hasApi) {
+      try { docsCache = await S.store.getAllPages(); } catch (e) { docsCache = []; }
+    } else {
+      docsCache = window.ShelfmarkDemo.pages;
+    }
+    return docsCache;
+  }
+
+  let searchToken = 0;
+  async function runSearch(query) {
+    const out = $('searchResults');
+    const token = ++searchToken;
+    const docs = await allDocs();
+    if (token !== searchToken) return;
     const hits = S.search.searchDocs(docs, query, 50);
     out.innerHTML = '';
     if (!hits.length) {
-      out.appendChild(emptyEl('No saved page mentions that.', 'New bookmarks get indexed as you save them.'));
+      $('searchCount').textContent = 'no matches';
+      out.appendChild(emptyEl('No saved page mentions that.', 'Only pages saved while indexing was on have their text. New bookmarks get indexed as you save them.'));
       return;
     }
+    $('searchCount').textContent = plural(hits.length, 'match', 'matches') + ' in ' + plural(docs.length, 'page', 'pages');
     hits.forEach(function (h, i) {
       out.appendChild(cardEl(
-        { url: h.url, title: h.title || h.url, snippet: h.snippet, badge: h.textMatched ? 'matched page text' : 'matched title' },
+        { url: h.url, title: h.title || h.url, snippet: h.snippet, badge: h.textMatched ? 'in page text' : 'in title' },
         i,
         { highlightTitle: true, highlightSnippet: true, query: query, actions: false }
       ));
@@ -284,10 +371,17 @@
 
   let deb = null;
   $('bigSearch').addEventListener('input', function () {
+    syncClearButtons();
     clearTimeout(deb);
     const q = $('bigSearch').value.trim();
-    if (!q) { renderSearchIdle(); return; }
-    deb = setTimeout(function () { runSearch(q); }, 250);
+    if (!q) { searchToken++; renderSearchIdle(); return; }
+    deb = setTimeout(function () { runSearch(q); }, 90);
+  });
+  $('searchClear').addEventListener('click', function () {
+    $('bigSearch').value = '';
+    syncClearButtons();
+    renderSearchIdle();
+    $('bigSearch').focus();
   });
 
   async function loadIndexNote() {
@@ -304,6 +398,7 @@
     stats.indexed = indexed;
     stats.saved = total;
     stats.topics = await countTopics();
+    stats.forgotten = await countForgotten();
     paintStats();
     $('indexNote').textContent = indexed + ' of ' + total + ' bookmarks indexed.';
     $('sideStats').textContent = indexed + ' pages searchable';
@@ -352,17 +447,25 @@
       } catch (e) { topics = []; }
     } else {
       topics = window.ShelfmarkDemo.topics.map(function (t) {
-        return { folder: t.folder, items: t.items.map(function (i) { return { title: i, url: '' }; }) };
+        return {
+          folder: t.folder,
+          items: t.items.map(function (i) {
+            return typeof i === 'string' ? { title: i, url: '' } : { title: i.title, url: i.url };
+          })
+        };
       });
     }
     box.innerHTML = '';
     stats.topics = topics.length;
     if (!stats.forgotten) stats.forgotten = await countForgotten();
     paintStats();
+    $('topicsCount').textContent = topics.length
+      ? plural(topics.length, 'folder', 'folders') + ', ' + plural(topics.reduce(function (n, t) { return n + t.items.length; }, 0), 'bookmark', 'bookmarks')
+      : '';
     if (!topics.length) {
       const none = document.createElement('div');
       none.className = 'empty';
-      none.innerHTML = '<strong>No sorted topics yet.</strong>Save a bookmark and it lands here automatically.';
+      none.innerHTML = '<strong>No sorted topics yet.</strong>Save a bookmark and it lands here automatically, or sort the ones you already have below.';
       box.appendChild(none);
       return;
     }
@@ -384,12 +487,19 @@
         const li = document.createElement('li');
         if (item.url) {
           const a = document.createElement('a');
-          a.href = item.url; a.textContent = item.title || item.url;
+          a.href = item.url;
+          a.textContent = item.title || item.url;
           a.title = item.url;
+          const host = document.createElement('span');
+          host.className = 'host';
+          host.textContent = hostOf(item.url);
+          a.appendChild(host);
           a.addEventListener('click', function (e) { e.preventDefault(); openUrl(item.url); });
           li.appendChild(a);
         } else {
-          li.textContent = item.title;
+          const span = document.createElement('span');
+          span.textContent = item.title;
+          li.appendChild(span);
         }
         ul.appendChild(li);
       });
@@ -440,6 +550,64 @@
     });
   }
 
+  /* ---- keyboard: / or cmd-K to search, arrows between cards, Escape to clear ---- */
+  function activeView() {
+    return parseHash().view;
+  }
+
+  function cardsInView() {
+    const view = activeView();
+    if (view === 'forgotten') return Array.prototype.slice.call($('forgottenList').querySelectorAll('.card .t a'));
+    if (view === 'search') return Array.prototype.slice.call($('searchResults').querySelectorAll('.card .t a'));
+    return Array.prototype.slice.call($('topicList').querySelectorAll('.topiclist a'));
+  }
+
+  function focusPrimarySearch() {
+    const view = activeView();
+    if (view === 'search') { $('bigSearch').focus(); $('bigSearch').select(); return true; }
+    if (view === 'forgotten') { $('filterText').focus(); $('filterText').select(); return true; }
+    return false;
+  }
+
+  document.addEventListener('keydown', function (e) {
+    const t = e.target;
+    const typing = t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable);
+
+    if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
+      e.preventDefault();
+      focusPrimarySearch();
+      return;
+    }
+    if (e.key === '/' && !typing) {
+      if (focusPrimarySearch()) e.preventDefault();
+      return;
+    }
+    if (e.key === 'Escape') {
+      if (typing) {
+        t.value = '';
+        t.dispatchEvent(new Event('input', { bubbles: true }));
+        t.blur();
+      }
+      return;
+    }
+    // Down from the search field steps into the results, the way a search page should behave.
+    if (e.key === 'ArrowDown' && typing && (t.id === 'filterText' || t.id === 'bigSearch')) {
+      const items = cardsInView();
+      if (items.length) { e.preventDefault(); items[0].focus(); }
+      return;
+    }
+    if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && !typing) {
+      const items = cardsInView();
+      if (!items.length) return;
+      const i = items.indexOf(document.activeElement);
+      e.preventDefault();
+      if (i === -1) { items[0].focus(); return; }
+      if (i === 0 && e.key === 'ArrowUp') { focusPrimarySearch(); return; }
+      items[Math.min(items.length - 1, Math.max(0, i + (e.key === 'ArrowDown' ? 1 : -1)))].focus();
+    }
+  });
+
+  syncClearButtons();
   loadIndexNote();
   route();
 })();

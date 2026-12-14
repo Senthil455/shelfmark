@@ -8,24 +8,33 @@
 <link rel="stylesheet" href="manager.css">
 </head>
 <body>
+  <a class="skip" href="#main">Skip to your bookmarks</a>
   <div class="shell">
     <aside class="side">
       <div class="brand row">
         <img src="icons/icon48.png" width="26" height="26" alt="">
         <span class="wordmark">Shelfmark</span>
+        <a class="mobileonly" id="settingsTop" href="options.html">Settings</a>
       </div>
-      <nav>
-        <a href="#forgotten" data-view="forgotten" class="navlink">Forgotten</a>
-        <a href="#search" data-view="search" class="navlink">Search inside pages</a>
-        <a href="#topics" data-view="topics" class="navlink">Topics</a>
+      <nav aria-label="Views">
+        <a href="#forgotten" data-view="forgotten" class="navlink">
+          <span>Forgotten</span><span class="navcount" id="navForgotten"></span>
+        </a>
+        <a href="#search" data-view="search" class="navlink">
+          <span>Search inside pages</span><span class="navcount" id="navIndexed"></span>
+        </a>
+        <a href="#topics" data-view="topics" class="navlink">
+          <span>Topics</span><span class="navcount" id="navTopics"></span>
+        </a>
       </nav>
       <div class="sidefoot">
         <div id="sideStats" class="muted"></div>
         <a href="options.html" id="settingsLink">Settings</a>
+        <p class="sidehint"><span class="kbd">/</span> to search &middot; <span class="kbd">&uarr;</span><span class="kbd">&darr;</span> to move</p>
       </div>
     </aside>
 
-    <main class="main">
+    <main class="main" id="main">
       <div class="statstrip" id="statStrip">
         <div class="stat"><b class="num" id="statSaved">0</b><span>saved</span></div>
         <div class="stat"><b class="num" id="statIndexed">0</b><span>searchable</span></div>
@@ -33,47 +42,68 @@
         <div class="stat"><b class="num" id="statTopics">0</b><span>topics</span></div>
       </div>
 
-      <section id="view-forgotten" class="view">
+      <section id="view-forgotten" class="view" aria-labelledby="h-forgotten">
         <div class="viewhead">
-          <h1>Forgotten saves</h1>
-          <p class="muted">Pages you bookmarked and never opened again. Oldest first.</p>
+          <div>
+            <h1 id="h-forgotten">Forgotten saves</h1>
+            <p class="muted">Pages you bookmarked and never opened again. Oldest first.</p>
+          </div>
+          <span class="count" id="forgottenCount" aria-live="polite"></span>
         </div>
         <div class="toolbar">
           <div class="seg" role="group" aria-label="Filter by age">
-            <button class="segbtn active" data-age="0" type="button">All</button>
-            <button class="segbtn" data-age="30" type="button">30+ days</button>
-            <button class="segbtn" data-age="90" type="button">90+ days</button>
+            <button class="segbtn active" data-age="0" type="button" aria-pressed="true">All</button>
+            <button class="segbtn" data-age="30" type="button" aria-pressed="false">30+ days</button>
+            <button class="segbtn" data-age="90" type="button" aria-pressed="false">90+ days</button>
           </div>
-          <input id="filterText" type="search" placeholder="Filter by title or site" autocomplete="off" aria-label="Filter saved pages">
+          <div class="field filterfield">
+            <svg class="glyph" width="14" height="14" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+              <circle cx="7" cy="7" r="4.2"></circle><path d="M10.2 10.2 14 14" stroke-linecap="round"></path>
+            </svg>
+            <input id="filterText" type="search" placeholder="Filter by title or site" autocomplete="off" aria-label="Filter saved pages" aria-describedby="forgottenCount">
+            <button class="clear" id="filterClear" type="button" aria-label="Clear the filter" hidden>&times;</button>
+          </div>
         </div>
         <ul id="forgottenList" class="grid"></ul>
       </section>
 
-      <section id="view-search" class="view" hidden>
+      <section id="view-search" class="view" hidden aria-labelledby="h-search">
         <div class="viewhead">
-          <h1>Search inside pages</h1>
-          <p class="muted">Searches the actual text of pages you saved, not just titles. <span id="indexNote"></span></p>
+          <div>
+            <h1 id="h-search">Search inside pages</h1>
+            <p class="muted">Searches the actual text of pages you saved, not just titles. <span id="indexNote"></span></p>
+          </div>
+          <span class="count" id="searchCount" aria-live="polite"></span>
         </div>
-        <input id="bigSearch" type="search" placeholder="Try a phrase you remember from the page" autocomplete="off" aria-label="Search inside saved pages">
-        <ul id="searchResults" class="grid"></ul>
+        <div class="field bigfield">
+          <svg class="glyph" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6">
+            <circle cx="7" cy="7" r="4.2"></circle><path d="M10.2 10.2 14 14" stroke-linecap="round"></path>
+          </svg>
+          <input id="bigSearch" type="search" placeholder="Try a phrase you remember from the page" autocomplete="off" aria-label="Search inside saved pages">
+          <button class="clear" id="searchClear" type="button" aria-label="Clear the search" hidden>&times;</button>
+        </div>
+        <ul id="searchResults" class="grid searchgrid"></ul>
       </section>
 
-      <section id="view-topics" class="view" hidden>
+      <section id="view-topics" class="view" hidden aria-labelledby="h-topics">
         <div class="viewhead">
-          <h1>Topics</h1>
-          <p class="muted">New bookmarks are sorted here automatically, inside an &ldquo;Auto-sorted&rdquo; folder in Other bookmarks.</p>
+          <div>
+            <h1 id="h-topics">Topics</h1>
+            <p class="muted">New bookmarks are sorted here automatically, inside an &ldquo;Auto-sorted&rdquo; folder in Other bookmarks.</p>
+          </div>
+          <span class="count" id="topicsCount"></span>
         </div>
         <div id="topicList" class="topicgrid"></div>
         <div class="organizeBox">
           <button id="organizeNow" class="primary" type="button">Sort my existing bookmarks now</button>
           <button id="organizeRest" type="button" hidden>Sort the rest by site</button>
-          <span id="organizeStatus" class="muted"></span>
+          <span id="organizeStatus" class="muted" role="status" aria-live="polite"></span>
         </div>
       </section>
     </main>
   </div>
 
-  <nav class="mobilebar">
+  <nav class="mobilebar" aria-label="Views">
     <a href="#forgotten" data-view="forgotten">Forgotten</a>
     <a href="#search" data-view="search">Search</a>
     <a href="#topics" data-view="topics">Topics</a>
