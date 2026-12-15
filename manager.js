@@ -57,6 +57,17 @@
     if ($('navDuplicates')) $('navDuplicates').textContent = stats.duplicates || '';
   }
 
+  /* The counters are a promise to whoever reads them, so they are read again
+     when something could have moved them: a new view, a bookmark that appeared
+     or moved, or the background finishing a page. */
+  let statsTimer = null;
+  function refreshStats(delay) {
+    clearTimeout(statsTimer);
+    statsTimer = setTimeout(function () {
+      S.settle(loadIndexNote(), 'counting indexed pages');
+    }, delay == null ? 400 : delay);
+  }
+
   /* ---- view routing ---- */
   function parseHash() {
     const h = window.location.hash.replace(/^#/, '') || 'forgotten';
@@ -82,6 +93,7 @@
   async function route() {
     const r = parseHash();
     show(r.view);
+    refreshStats(0);
     if (r.view === 'forgotten') S.settle(loadForgotten(), 'loading forgotten bookmarks');
     if (r.view === 'topics') S.settle(loadTopics(), 'loading topics');
     if (r.view === 'duplicates') S.settle(loadDuplicates(), 'looking for duplicate bookmarks');
@@ -879,6 +891,22 @@
   syncThemeButton();
 
   syncClearButtons();
+
+  /* A save in another tab, an import, or the sorter filing a bookmark all
+     change the numbers above the list, so listen for them instead of trusting
+     the numbers from when the page opened. */
+  if (hasApi && S.api.bookmarks) {
+    ['onCreated', 'onRemoved', 'onChanged', 'onMoved', 'onChildrenReordered', 'onImportEnded'].forEach(function (name) {
+      const ev = S.api.bookmarks[name];
+      if (ev && typeof ev.addListener === 'function') ev.addListener(function () { refreshStats(); });
+    });
+  }
+  if (hasApi && S.api.runtime && S.api.runtime.onMessage) {
+    S.api.runtime.onMessage.addListener(function (msg) {
+      if (msg && msg.type === 'stateChanged') refreshStats();
+    });
+  }
+
   S.settle(loadIndexNote(), 'counting indexed pages');
   S.settle(route(), 'showing the first view');
 })();
