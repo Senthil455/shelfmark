@@ -7,6 +7,11 @@ you saved. Everything stays on your machine.
 Bug reports, fixes, docs, tests and rule ideas are all welcome. You do not need
 to be a maintainer to open an issue or ask a question.
 
+Two things worth reading before your first pull request: the
+[code of conduct](CODE_OF_CONDUCT.md), which is short, and, if you are here
+through Winter of Code 2027, the [contributor path](docs/ECWOC-2027.md) that
+walks through the whole flow from claiming an issue to getting it merged.
+
 ## The four rules
 
 1. **Join the Discord server.** The invite comes with your first assignment, in the

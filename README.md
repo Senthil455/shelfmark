@@ -94,6 +94,10 @@ question.
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to run it, what to work on, what a good
   pull request looks like.
+- [docs/ECWOC-2027.md](docs/ECWOC-2027.md): the whole path for a Winter of Code
+  2027 contributor, from claiming an issue to getting it merged.
+- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md): how people here are expected to treat
+  each other, and where to report it when they do not.
 - [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md): setup, file map, debugging.
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the worker, the pages and the
   storage fit together.
