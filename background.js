@@ -161,6 +161,16 @@ async function drain() {
     } catch (e) { /* one bad bookmark must not kill the queue */ }
   }
   draining = false;
+  announceState();
+}
+
+/* Sorting and indexing change the numbers an open manager page shows, so tell
+   it when a batch is done. Nobody listening is the normal case. */
+function announceState() {
+  try {
+    const sent = api.runtime.sendMessage({ type: 'stateChanged' });
+    if (sent && typeof sent.catch === 'function') sent.catch(function () {});
+  } catch (e) { /* no manager page open */ }
 }
 
 /* ---------- popup on save ---------- */
