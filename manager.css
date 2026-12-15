@@ -334,3 +334,22 @@ body.pal-open { overflow: hidden; }
   .palette { padding-top: 6vh; }
   #paletteList { max-height: 54vh; }
 }
+
+/* Pages that could not be indexed: named, with the reason, so the count above
+   is never the only thing a person can see. */
+.index-failures {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--ink-soft, #6b6257);
+  font-size: 12.5px;
+  line-height: 1.5;
+}
+.index-failures li { margin: 2px 0; }
+.index-failures a {
+  color: var(--ink, #1b1b1b);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 2px;
+}
+.index-failures a:hover { text-decoration-thickness: 2px; }
+.index-failures[hidden] { display: none; }

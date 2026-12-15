@@ -18,13 +18,15 @@ test('fetches page text without sending credentials and follows redirects', asyn
   assert.strictEqual(DEFAULT_TIMEOUT_MS, 15000);
 });
 
-test('returns non-success responses without reading their body', async () => {
+test('returns non-success responses without reading their body, keeping the status', async () => {
   let bodyRead = false;
   const result = await fetchPageText('https://example.com/missing', function () {
-    return Promise.resolve({ ok: false, text: function () { bodyRead = true; } });
+    return Promise.resolve({ ok: false, status: 404, text: function () { bodyRead = true; } });
   }, 100);
 
-  assert.deepStrictEqual(result, { ok: false, text: '' });
+  // The status is kept so the failure the person sees can say 404 rather than
+  // "an error".
+  assert.deepStrictEqual(result, { ok: false, text: '', status: 404 });
   assert.strictEqual(bodyRead, false);
 });
 

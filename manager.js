@@ -385,11 +385,13 @@
   });
 
   async function loadIndexNote() {
-    let indexed = 0, total = 0;
+    let indexed = 0, total = 0, failures = [], summary = null;
     if (hasApi) {
       try {
         const res = await S.p(S.api.runtime.sendMessage, { type: 'getState' });
         indexed = res.indexed; total = res.totalBookmarks;
+        failures = res.indexFailures || [];
+        summary = res.indexFailureSummary || null;
       } catch (e) {}
     } else {
       indexed = window.ShelfmarkDemo.pages.length;
@@ -400,8 +402,37 @@
     stats.topics = await countTopics();
     stats.forgotten = await countForgotten();
     paintStats();
-    $('indexNote').textContent = indexed + ' of ' + total + ' bookmarks indexed.';
+    const note = indexed + ' of ' + total + ' bookmarks indexed.';
+    $('indexNote').textContent = summary && summary.count ? note + ' ' + summary.message + '.' : note;
+    renderIndexFailures(failures);
     $('sideStats').textContent = indexed + ' pages searchable';
+  }
+
+  /* The pages that did not make it, named, so a person can see which ones and
+     decide whether to open them or let the retry have another go. */
+  function renderIndexFailures(failures) {
+    const list = $('indexFailures');
+    if (!list) return;
+    const items = (failures || []).slice(0, 8);
+    list.textContent = '';
+    if (!items.length) { list.hidden = true; return; }
+    for (const item of items) {
+      const li = document.createElement('li');
+      const link = document.createElement('a');
+      link.href = item.url;
+      link.textContent = item.title || item.url;
+      link.rel = 'noreferrer noopener';
+      link.target = '_blank';
+      li.appendChild(link);
+      li.appendChild(document.createTextNode(' \u2014 ' + (item.message || 'could not be indexed')));
+      list.appendChild(li);
+    }
+    if (failures.length > items.length) {
+      const more = document.createElement('li');
+      more.textContent = 'and ' + (failures.length - items.length) + ' more';
+      list.appendChild(more);
+    }
+    list.hidden = false;
   }
 
   async function countForgotten() {
@@ -777,3 +808,4 @@
   loadIndexNote();
   route();
 })();
+

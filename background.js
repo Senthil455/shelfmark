@@ -11,6 +11,8 @@ importScripts(
   'lib/tree.js',
   'lib/extract.js',
   'lib/index-fetch.js',
+  'lib/index-log.js',
+  'lib/index-attempt.js',
   'lib/search.js',
   'lib/remind.js',
   'lib/store.js',
@@ -22,6 +24,7 @@ const api = S.api;
 const p = S.p;
 
 const PARENT_FOLDER = 'Auto-sorted';
+const RETRY_TIMEOUT_MS = 45000;
 const ALARM_NAME = 'shelfmark-digest';
 
 const DEFAULT_SETTINGS = {
@@ -108,24 +111,28 @@ async function organizeBookmark(id, url, title, ctx) {
 
 /* ---------- page-text index ---------- */
 
-async function indexPage(url, fallbackTitle) {
-  if (!/^https?:/.test(url)) return false;
-  try {
-    const page = await S.indexFetch.fetchPageText(url);
-    if (!page.ok) return false;
-    const html = page.text;
-    const text = S.extract.htmlToText(html);
-    if (!text) return false;
-    await S.store.putPage({
-      url: url,
-      title: S.extract.pageTitle(html) || fallbackTitle || url,
-      text: text,
-      addedAt: Date.now()
-    });
-    return true;
-  } catch (e) {
-    return false; // offline, login-walled or blocked pages just stay unindexed
-  }
+/* chrome.storage.local answers with a promise only on newer Chromes, so hand the
+   index log a promise-shaped view of it rather than assuming. */
+function indexStorage() {
+  return {
+    get: function (key) { return p(api.storage.local.get, key); },
+    set: function (patch) { return p(api.storage.local.set, patch); }
+  };
+}
+
+/* Every indexing route goes through here. A failure is written down with its
+   reason, so a page that never gets indexed can be named instead of vanishing.
+   opts.timeoutMs lets the retry use a longer deadline than the first attempt. */
+function indexPage(url, fallbackTitle, opts) {
+  return S.indexAttempt.attemptIndex({
+    fetchPageText: S.indexFetch.fetchPageText,
+    htmlToText: S.extract.htmlToText,
+    pageTitle: S.extract.pageTitle,
+    putPage: S.store.putPage,
+    log: S.indexLog,
+    storage: indexStorage(),
+    now: Date.now
+  }, url, fallbackTitle, opts || {});
 }
 
 /* ---------- new-bookmark pipeline (batched so imports don't hammer) ---------- */
@@ -149,7 +156,7 @@ async function drain() {
       meta[job.id] = Object.assign({}, meta[job.id], { url: job.url, title: job.title, dateAdded: job.dateAdded || Date.now(), opened: false });
       await S.forgotten.saveMeta(meta);
       await organizeBookmark(job.id, job.url, job.title).catch(function () { return null; });
-      await indexPage(job.url, job.title);
+      await indexPage(job.url, job.title).catch(function () { return { ok: false, reason: 'network' }; });
     } catch (e) { /* one bad bookmark must not kill the queue */ }
   }
   draining = false;
@@ -252,6 +259,12 @@ api.bookmarks.onRemoved.addListener(function (id, info) {
   (async function () {
     try {
       const meta = await S.forgotten.loadMeta();
+      const gone = meta[id];
+      if (gone && gone.url) await S.indexLog.clear(indexStorage(), gone.url).catch(function () {});
+    } catch (e) {}
+
+    try {
+      const meta = await S.forgotten.loadMeta();
       const m = meta[id];
       if (m && m.url) await S.store.deletePage(m.url).catch(function () {});
       delete meta[id];
@@ -337,7 +350,15 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
       const indexed = await S.store.countPages().catch(function () { return 0; });
       const treeRes = await p(api.bookmarks.getTree);
       const total = S.tree.allBookmarks(treeRes).length;
-      sendResponse({ settings: s, indexed: indexed, totalBookmarks: total });
+      const failures = await S.indexLog.list(indexStorage()).catch(function () { return []; });
+      const summary = S.indexLog.summarise(failures);
+      sendResponse({
+        settings: s,
+        indexed: indexed,
+        totalBookmarks: total,
+        indexFailures: failures,
+        indexFailureSummary: summary
+      });
     })().catch(function (e) { sendResponse({ error: String(e) }); });
     return true;
   }
@@ -400,18 +421,51 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
     (async function () {
       const treeRes = await p(api.bookmarks.getTree);
       const all = S.tree.allBookmarks(treeRes);
-      let done = 0, ok = 0;
+      let done = 0, ok = 0, failed = 0;
       for (let i = 0; i < all.length; i++) {
         const b = all[i];
         const have = await S.store.getPage(b.url).catch(function () { return null; });
         if (!have) {
-          const good = await indexPage(b.url, b.title);
-          if (good) ok++;
+          const result = await indexPage(b.url, b.title);
+          if (result && result.ok) ok++; else failed++;
         }
         done++;
         if (msg.slow) await new Promise(function (r) { setTimeout(r, 250); });
       }
-      sendResponse({ done: done, indexed: ok });
+
+      // A retry exists to fix what already failed, so give the recorded failures
+      // a deadline that can actually succeed rather than the one that failed.
+      const live = {};
+      all.forEach(function (b) { live[b.url] = true; });
+      const before = await S.indexLog.list(indexStorage()).catch(function () { return []; });
+      let retried = 0, fixed = 0, dropped = 0;
+      for (let i = 0; i < before.length; i++) {
+        const entry = before[i];
+        if (!live[entry.url]) {
+          // The bookmark is gone. Retrying it would write page text back for a
+          // page nobody has saved any more, so drop the record instead.
+          await S.indexLog.clear(indexStorage(), entry.url).catch(function () {});
+          dropped++;
+          continue;
+        }
+        retried++;
+        const again = await indexPage(entry.url, entry.title, { timeoutMs: RETRY_TIMEOUT_MS });
+        if (again && again.ok) fixed++;
+        if (msg.slow) await new Promise(function (r) { setTimeout(r, 250); });
+      }
+
+      const after = await S.indexLog.list(indexStorage()).catch(function () { return []; });
+      const summary = S.indexLog.summarise(after);
+      sendResponse({
+        done: done,
+        indexed: ok + fixed,
+        failed: failed,
+        retried: retried,
+        fixed: fixed,
+        dropped: dropped,
+        indexFailures: after,
+        indexFailureSummary: summary
+      });
     })().catch(function (e) { sendResponse({ error: String(e) }); });
     return true;
   }
@@ -467,3 +521,4 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
 
   return false;
 });
+
