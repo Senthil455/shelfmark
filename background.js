@@ -9,6 +9,7 @@ importScripts(
   'lib/autopopup.js',
   'lib/classify.js',
   'lib/tree.js',
+  'lib/duplicates.js',
   'lib/extract.js',
   'lib/index-fetch.js',
   'lib/index-log.js',
@@ -160,6 +161,16 @@ async function drain() {
     } catch (e) { /* one bad bookmark must not kill the queue */ }
   }
   draining = false;
+  announceState();
+}
+
+/* Sorting and indexing change the numbers an open manager page shows, so tell
+   it when a batch is done. Nobody listening is the normal case. */
+function announceState() {
+  try {
+    const sent = api.runtime.sendMessage({ type: 'stateChanged' });
+    if (sent && typeof sent.catch === 'function') sent.catch(function () {});
+  } catch (e) { /* no manager page open */ }
 }
 
 /* ---------- popup on save ---------- */
@@ -484,6 +495,29 @@ api.runtime.onMessage.addListener(function (msg, sender, sendResponse) {
         sendResponse({ forgotten: list.map(function (b) { return { id: b.id, url: b.url, title: b.title, dateAdded: b.dateAdded }; }) });
       })
       .catch(function (e) { sendResponse({ error: String(e) }); });
+    return true;
+  }
+
+  if (msg.type === 'duplicates') {
+    (async function () {
+      const treeRes = await p(api.bookmarks.getTree);
+      const all = S.tree.allBookmarks(treeRes);
+      const found = S.duplicates.groups(all.map(function (b) {
+        return { id: b.id, url: b.url, title: b.title, dateAdded: b.dateAdded };
+      }));
+      sendResponse({
+        bookmarks: all.length,
+        groups: found.map(function (g) {
+          return {
+            key: g.key,
+            title: g.title,
+            items: g.items.map(function (b) {
+              return { id: b.id, url: b.url, title: b.title, dateAdded: b.dateAdded };
+            })
+          };
+        })
+      });
+    })().catch(function (e) { sendResponse({ error: String(e) }); });
     return true;
   }
 

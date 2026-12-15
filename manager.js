@@ -45,7 +45,7 @@
   function plural(n, one, many) { return n + ' ' + (n === 1 ? one : many); }
 
   /* ---- stats ---- */
-  const stats = { saved: 0, indexed: 0, forgotten: 0, topics: 0 };
+  const stats = { saved: 0, indexed: 0, forgotten: 0, topics: 0, duplicates: 0 };
   function paintStats() {
     $('statSaved').textContent = stats.saved;
     $('statIndexed').textContent = stats.indexed;
@@ -54,6 +54,18 @@
     $('navForgotten').textContent = stats.forgotten || '';
     $('navIndexed').textContent = stats.indexed || '';
     $('navTopics').textContent = stats.topics || '';
+    if ($('navDuplicates')) $('navDuplicates').textContent = stats.duplicates || '';
+  }
+
+  /* The counters are a promise to whoever reads them, so they are read again
+     when something could have moved them: a new view, a bookmark that appeared
+     or moved, or the background finishing a page. */
+  let statsTimer = null;
+  function refreshStats(delay) {
+    clearTimeout(statsTimer);
+    statsTimer = setTimeout(function () {
+      S.settle(loadIndexNote(), 'counting indexed pages');
+    }, delay == null ? 400 : delay);
   }
 
   /* ---- view routing ---- */
@@ -65,7 +77,7 @@
   }
 
   function show(view) {
-    ['forgotten', 'search', 'topics'].forEach(function (v) {
+    ['forgotten', 'search', 'topics', 'duplicates'].forEach(function (v) {
       $('view-' + v).hidden = v !== view;
     });
     document.querySelectorAll('.navlink, .mobilebar a').forEach(function (a) {
@@ -81,8 +93,10 @@
   async function route() {
     const r = parseHash();
     show(r.view);
+    refreshStats(0);
     if (r.view === 'forgotten') S.settle(loadForgotten(), 'loading forgotten bookmarks');
     if (r.view === 'topics') S.settle(loadTopics(), 'loading topics');
+    if (r.view === 'duplicates') S.settle(loadDuplicates(), 'looking for duplicate bookmarks');
     if (r.view === 'search') {
       const q = r.params.get('q') || '';
       $('bigSearch').value = q;
@@ -456,6 +470,77 @@
   }
 
   /* ---- topics ---- */
+  /* ---- duplicates: the same page saved more than once ---- */
+  async function loadDuplicates() {
+    const list = $('duplicatesList');
+    if (!list) return;
+    list.textContent = '';
+    list.appendChild(emptyEl('Looking for duplicates\u2026', ''));
+    let groups = [];
+    try {
+      const res = await S.p(S.api.runtime.sendMessage, { type: 'duplicates' });
+      if (res && res.error) throw new Error(res.error);
+      groups = (res && res.groups) || [];
+    } catch (e) {
+      list.textContent = '';
+      list.appendChild(emptyEl('Could not read your bookmarks.', e && e.message ? e.message : 'Try again in a moment.'));
+      return;
+    }
+    list.textContent = '';
+    const copies = groups.reduce(function (n, g) { return n + g.items.length; }, 0);
+    stats.duplicates = groups.length;
+    $('duplicatesCount').textContent = groups.length
+      ? plural(groups.length, 'page', 'pages') + ', ' + copies + ' copies'
+      : '';
+    if ($('navDuplicates')) $('navDuplicates').textContent = groups.length || '';
+    if (!groups.length) {
+      list.appendChild(emptyEl('No duplicates.', 'Every saved page is in your bookmarks once. Save the same page twice and it will show up here.'));
+      return;
+    }
+    groups.forEach(function (g) {
+      const li = document.createElement('li');
+      li.className = 'dupgroup';
+      const head = document.createElement('div');
+      head.className = 'duphead';
+      const title = document.createElement('a');
+      title.href = g.items[0].url;
+      title.rel = 'noreferrer noopener';
+      title.target = '_blank';
+      title.textContent = g.key;
+      title.className = 'mono';
+      head.appendChild(title);
+      const chip = document.createElement('span');
+      chip.className = 'chip mono';
+      chip.textContent = g.items.length + ' copies';
+      head.appendChild(chip);
+      li.appendChild(head);
+      const rows = document.createElement('ul');
+      rows.className = 'dupcopies';
+      g.items.forEach(function (b, i) {
+        const row = document.createElement('li');
+        const when = document.createElement('span');
+        when.className = 'muted';
+        when.textContent = (i === 0 ? 'First saved ' : 'Saved ') + S.remind.ageLabel(b.dateAdded);
+        const link = document.createElement('a');
+        link.href = b.url;
+        link.rel = 'noreferrer noopener';
+        link.target = '_blank';
+        link.textContent = b.title || b.url;
+        const open = document.createElement('button');
+        open.type = 'button';
+        open.className = 'ghost';
+        open.textContent = 'Open';
+        open.addEventListener('click', function () { openUrl(b.url); });
+        row.appendChild(link);
+        row.appendChild(when);
+        row.appendChild(open);
+        rows.appendChild(row);
+      });
+      li.appendChild(rows);
+      list.appendChild(li);
+    });
+  }
+
   async function loadTopics() {
     const box = $('topicList');
     box.innerHTML = '';
@@ -653,6 +738,7 @@
     { label: 'Go to Forgotten', hint: 'View', run: function () { location.hash = '#forgotten'; } },
     { label: 'Search inside saved pages', hint: 'View', run: function () { location.hash = '#search'; } },
     { label: 'Go to Topics', hint: 'View', run: function () { location.hash = '#topics'; } },
+    { label: 'Show duplicate bookmarks', hint: 'View', run: function () { location.hash = '#duplicates'; } },
     { label: 'Sort my existing bookmarks now', hint: 'Action', run: function () {
         location.hash = '#topics';
         setTimeout(function () { const b = $('organizeNow'); if (b) b.click(); }, 200);
@@ -805,6 +891,22 @@
   syncThemeButton();
 
   syncClearButtons();
+
+  /* A save in another tab, an import, or the sorter filing a bookmark all
+     change the numbers above the list, so listen for them instead of trusting
+     the numbers from when the page opened. */
+  if (hasApi && S.api.bookmarks) {
+    ['onCreated', 'onRemoved', 'onChanged', 'onMoved', 'onChildrenReordered', 'onImportEnded'].forEach(function (name) {
+      const ev = S.api.bookmarks[name];
+      if (ev && typeof ev.addListener === 'function') ev.addListener(function () { refreshStats(); });
+    });
+  }
+  if (hasApi && S.api.runtime && S.api.runtime.onMessage) {
+    S.api.runtime.onMessage.addListener(function (msg) {
+      if (msg && msg.type === 'stateChanged') refreshStats();
+    });
+  }
+
   S.settle(loadIndexNote(), 'counting indexed pages');
   S.settle(route(), 'showing the first view');
 })();
