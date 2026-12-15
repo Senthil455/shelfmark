@@ -6,6 +6,29 @@ All notable changes to Shelfmark are recorded here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-15
+
+### Added
+
+- The extension now records every page it could not index, with the reason and
+  when it happened, and the manager names them instead of only counting the
+  successes. "Index my saved pages now" retries those pages with a 45 second
+  deadline rather than the 15 seconds that already failed.
+- A code of conduct, and a contributor path for Winter of Code 2027 that walks
+  through claiming an issue to getting a pull request merged.
+- Store listing copy for Chrome, Edge and Firefox in `docs/STORE-LISTING.md`.
+
+### Changed
+
+- Issues and pull requests are labelled by type as well as by Winter of Code:
+  bug, enhancement, documentation, tests, refactor, accessibility, and the two
+  path labels for workflow and dependency changes. An issue is labelled when it
+  is created; a pull request when it is merged, worked out from the boxes ticked
+  and the files it touched.
+- A promise nobody awaits is no longer left to fail silently. Page loaders and
+  background handlers report the failure instead of leaving a panel blank.
+- Two sorts use a locale-aware comparator, so folder and file order is stable.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

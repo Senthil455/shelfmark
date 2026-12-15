@@ -1,6 +1,6 @@
 {
   "name": "shelfmark",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "description": "Browser extension that sorts new bookmarks into topic folders, reminds you about the ones you never opened, and searches inside saved pages. Local only, no account.",
   "license": "MIT",
