@@ -26,6 +26,9 @@
         <a href="#topics" data-view="topics" class="navlink">
           <span>Topics</span><span class="navcount" id="navTopics"></span>
         </a>
+        <a href="#duplicates" data-view="duplicates" class="navlink">
+          <span>Duplicates</span><span class="navcount" id="navDuplicates"></span>
+        </a>
       </nav>
       <div class="sidefoot">
         <div id="sideStats" class="muted"></div>
@@ -117,6 +120,16 @@
           <span id="organizeStatus" class="muted" role="status" aria-live="polite"></span>
         </div>
       </section>
+      <section id="view-duplicates" class="view" hidden aria-labelledby="h-duplicates">
+        <div class="viewhead">
+          <div>
+            <h1 id="h-duplicates">Duplicates</h1>
+            <p class="muted">The same page saved more than once. Two links count as the same page when they differ only by http or https, a www., a trailing slash, a #section, or a tracking parameter such as utm_source.</p>
+          </div>
+          <span class="count" id="duplicatesCount" aria-live="polite"></span>
+        </div>
+        <ul id="duplicatesList" class="grid"></ul>
+      </section>
     </main>
   </div>
 
@@ -138,12 +151,14 @@
     <a href="#forgotten" data-view="forgotten">Forgotten</a>
     <a href="#search" data-view="search">Search</a>
     <a href="#topics" data-view="topics">Topics</a>
+    <a href="#duplicates" data-view="duplicates">Duplicates</a>
   </nav>
 
   <script src="lib/theme.js"></script>
   <script src="lib/compat.js"></script>
   <script src="lib/classify.js"></script>
   <script src="lib/tree.js"></script>
+  <script src="lib/duplicates.js"></script>
   <script src="lib/search.js"></script>
   <script src="lib/remind.js"></script>
   <script src="lib/store.js"></script>
