@@ -77,3 +77,25 @@ test('isFirefox follows the browser namespace', () => {
   assert.strictEqual(S.isFirefox, true);
   delete global.browser;
 });
+
+test('settle reports a rejection instead of leaving it unhandled', async () => {
+  const { settle } = require('../lib/compat.js');
+  const reported = [];
+  const original = console.error;
+  console.error = function () { reported.push([].slice.call(arguments)); };
+  try {
+    const result = await settle(Promise.reject(new Error('boom')), 'loading the list');
+    assert.strictEqual(result, null);
+    assert.strictEqual(reported.length, 1);
+    assert.ok(String(reported[0][0]).indexOf('loading the list') > -1);
+    assert.ok(String(reported[0][0]).indexOf('failed') > -1);
+  } finally {
+    console.error = original;
+  }
+});
+
+test('settle passes a resolved value through untouched', async () => {
+  const { settle } = require('../lib/compat.js');
+  assert.strictEqual(await settle(Promise.resolve(7), 'a task'), 7);
+  assert.strictEqual(await settle(9, 'a plain value'), 9);
+});

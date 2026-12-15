@@ -81,14 +81,14 @@
   async function route() {
     const r = parseHash();
     show(r.view);
-    if (r.view === 'forgotten') loadForgotten();
-    if (r.view === 'topics') loadTopics();
+    if (r.view === 'forgotten') S.settle(loadForgotten(), 'loading forgotten bookmarks');
+    if (r.view === 'topics') S.settle(loadTopics(), 'loading topics');
     if (r.view === 'search') {
       const q = r.params.get('q') || '';
       $('bigSearch').value = q;
       syncClearButtons();
-      if (q) runSearch(q);
-      else renderSearchIdle();
+      if (q) S.settle(runSearch(q), 'searching');
+      else S.settle(renderSearchIdle(), 'clearing the search');
     }
   }
 
@@ -325,7 +325,7 @@
         b.addEventListener('click', function () {
           $('bigSearch').value = q;
           syncClearButtons();
-          runSearch(q);
+          S.settle(runSearch(q), 'searching');
           $('bigSearch').focus();
         });
         box.appendChild(b);
@@ -374,13 +374,13 @@
     syncClearButtons();
     clearTimeout(deb);
     const q = $('bigSearch').value.trim();
-    if (!q) { searchToken++; renderSearchIdle(); return; }
-    deb = setTimeout(function () { runSearch(q); }, 90);
+    if (!q) { searchToken++; S.settle(renderSearchIdle(), 'clearing the search'); return; }
+    deb = setTimeout(function () { S.settle(runSearch(q), 'searching'); }, 90);
   });
   $('searchClear').addEventListener('click', function () {
     $('bigSearch').value = '';
     syncClearButtons();
-    renderSearchIdle();
+    S.settle(renderSearchIdle(), 'clearing the search');
     $('bigSearch').focus();
   });
 
@@ -552,8 +552,8 @@
       if (res.failed) parts.push(res.failed + ' could not be moved');
       $('organizeStatus').textContent = parts.join('. ') + '.';
       if (res.unmatched) $('organizeRest').hidden = false;
-      loadTopics();
-      loadIndexNote();
+      S.settle(loadTopics(), 'loading topics');
+      S.settle(loadIndexNote(), 'counting indexed pages');
     } catch (e) {
       $('organizeStatus').textContent = 'Sorting failed: ' + e.message;
     }
@@ -568,7 +568,7 @@
       if (res && res.error) { $('organizeStatus').textContent = 'Failed: ' + res.error; return; }
       $('organizeStatus').textContent = 'Filed ' + res.moved + ' of ' + res.considered + ' remaining bookmarks into ' + res.sites + ' site folders.';
       $('organizeRest').hidden = true;
-      loadTopics();
+      S.settle(loadTopics(), 'loading topics');
     } catch (e) {
       $('organizeStatus').textContent = 'Failed: ' + e.message;
     }
@@ -657,7 +657,7 @@
         location.hash = '#topics';
         setTimeout(function () { const b = $('organizeNow'); if (b) b.click(); }, 200);
       } },
-    { label: 'Index my saved pages now', hint: 'Action', run: function () { runReindex(); } },
+    { label: 'Index my saved pages now', hint: 'Action', run: function () { S.settle(runReindex(), 'reindexing saved pages'); } },
     { label: 'Switch between light and dark', hint: 'Theme', run: function () {
         if (S.theme) S.theme.toggle();
         syncThemeButton();
@@ -775,7 +775,7 @@
   }
 
   if ($('openPalette')) {
-    $('openPalette').addEventListener('click', function () { palOpenWith(''); });
+    $('openPalette').addEventListener('click', function () { S.settle(palOpenWith(''), 'opening the palette'); });
   }
   if ($('themeToggle')) {
     $('themeToggle').addEventListener('click', function () {
@@ -787,7 +787,7 @@
     $('palette').addEventListener('mousedown', function (e) {
       if (e.target === $('palette')) palClose();
     });
-    $('paletteInput').addEventListener('input', function (e) { palUpdate(e.target.value); });
+    $('paletteInput').addEventListener('input', function (e) { S.settle(palUpdate(e.target.value), 'updating the palette'); });
     $('paletteInput').addEventListener('keydown', function (e) {
       if (e.key === 'ArrowDown') { e.preventDefault(); if (palItems.length) { palIndex = (palIndex + 1) % palItems.length; palRender(); } return; }
       if (e.key === 'ArrowUp') { e.preventDefault(); if (palItems.length) { palIndex = (palIndex - 1 + palItems.length) % palItems.length; palRender(); } return; }
@@ -799,13 +799,13 @@
   document.addEventListener('keydown', function (e) {
     if ((e.key === 'k' || e.key === 'K') && (e.metaKey || e.ctrlKey)) {
       e.preventDefault();
-      if (palOpen) palClose(); else palOpenWith('');
+      if (palOpen) palClose(); else S.settle(palOpenWith(''), 'opening the palette');
     }
   });
   syncThemeButton();
 
   syncClearButtons();
-  loadIndexNote();
-  route();
+  S.settle(loadIndexNote(), 'counting indexed pages');
+  S.settle(route(), 'showing the first view');
 })();
 

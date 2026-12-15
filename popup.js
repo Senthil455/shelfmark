@@ -229,10 +229,10 @@
     if (hasApi && S.api.windows && S.api.windows.getCurrent) { window.close(); }
   });
 
-  loadJustSaved().then(function () {
+  S.settle(loadJustSaved().then(function () {
     if ($('justSaved').hidden) q.focus();
     else $('jsOpen').focus();
-  });
-  loadForgotten();
-  loadStats();
+  }), 'showing the saved page');
+  S.settle(loadForgotten(), 'counting forgotten bookmarks');
+  S.settle(loadStats(), 'counting saved pages');
 })();
